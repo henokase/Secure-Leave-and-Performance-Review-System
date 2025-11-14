@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { UserService } from './user.service';
 import { User } from '../generated/prisma/client';
 import prisma from './database.service';
+import { sendOTPEmail, sendMFASetupEmail } from './email.service';
 
 const userService = new UserService();
 
@@ -147,9 +148,13 @@ export class AuthService {
         mfaSecret: emailOTP, // Store email OTP temporarily
       });
 
-      // In a real implementation, we would send the OTP to the user's email
-      // For now, we'll just log it
-      console.log(`Email OTP for ${user.email}: ${emailOTP}`);
+      // Send OTP email
+      try {
+        await sendOTPEmail(user.email, emailOTP);
+      } catch (emailError) {
+        console.error('Failed to send OTP email:', emailError);
+        // Don't fail registration if email fails, just log it
+      }
 
       return user;
     } catch (error: any) {
@@ -319,6 +324,14 @@ export class AuthService {
         where: { id: userId },
         data: { mfaSecret: secret }
       });
+
+      // Send MFA setup email
+      try {
+        await sendMFASetupEmail(user.email, qrCode);
+      } catch (emailError) {
+        console.error('Failed to send MFA setup email:', emailError);
+        // Don't fail MFA setup if email fails, just log it
+      }
 
       return { secret, qrCode };
     } catch (error: any) {
