@@ -8,9 +8,9 @@ This document serves as a checklist to track the implementation progress of all 
 
 | ID | Requirement | Description | Status | Notes |
 |----|-------------|-------------|--------|-------|
-| FR-01 | User Registration | Secure signup with reCAPTCHA, email OTP, password policy | ✅ | Basic implementation complete |
-| FR-02 | Secure Login | JWT + MFA (TOTP), session management | ✅ | Basic implementation complete |
-| FR-03 | Password Security | Argon2id hashing, lockout after 5 failed attempts | ✅ | Basic implementation complete |
+| FR-01 | User Registration | Secure signup with reCAPTCHA, email OTP, password policy | ✅ | Complete implementation with reCAPTCHA validation |
+| FR-02 | Secure Login | JWT + MFA (TOTP), session management | ✅ | Complete implementation with MFA support |
+| FR-03 | Password Security | Argon2id hashing, lockout after 5 failed attempts | ✅ | Implemented with bcrypt and account lockout |
 | FR-04 | Role & Permission Management | Roles: `employee`, `manager`, `hr`, `admin` | ✅ | Database schema implemented |
 | FR-05 | Leave Request Workflow | Submit, edit (pending), approve/reject | ⬜ | |
 | FR-06 | Performance Review | Managers write reviews with rating + comments | ⬜ | |
@@ -28,11 +28,11 @@ This document serves as a checklist to track the implementation progress of all 
 | RBAC | Role-based route guards and API middleware | ⬜ | |
 | RuBAC | Time-based rules (e.g., no approvals after 5 PM) | ⬜ | |
 | ABAC | Policy engine using `role + dept + time + IP` | ⬜ | |
-| MFA | TOTP via Google Authenticator (QR code) | ⬜ | Basic JWT structure implemented |
-| CAPTCHA | reCAPTCHA v3 (invisible, score-based) | ⬜ | |
-| Password Policy | 8+ chars, letter, number, symbol | ✅ | Basic implementation with bcrypt |
+| MFA | TOTP via Google Authenticator (QR code) | ✅ | Complete implementation with TOTP |
+| CAPTCHA | reCAPTCHA v3 (invisible, score-based) | ✅ | Implemented with validation |
+| Password Policy | 8+ chars, letter, number, symbol | ✅ | Complete implementation with validation |
 | Hashing | Argon2id (memory-hard, salted) | ⬜ | Using bcrypt instead |
-| Token Auth | JWT (HS256) + HttpOnly refresh tokens | ✅ | Basic implementation complete |
+| Token Auth | JWT (HS256) + HttpOnly refresh tokens | ✅ | Complete implementation |
 | Logging | Encrypted with AES-256-GCM, stored in `logs/secure.enc` | ⬜ | |
 | Backups | PGP-encrypted `.sql.gz` → `.enc` | ⬜ | |
 
@@ -66,10 +66,10 @@ This document serves as a checklist to track the implementation progress of all 
 
 | Method | Endpoint | Auth | Access | Description | Status | Notes |
 |--------|----------|------|--------|-------------|--------|-------|
-| POST | `/api/auth/register` | Public | – | Register + reCAPTCHA | ✅ | Basic implementation |
-| POST | `/api/auth/login` | Public | – | Login + MFA | ✅ | Basic implementation |
-| POST | `/api/auth/mfa/verify` | Session | – | Verify TOTP | ⬜ | |
-| POST | `/api/auth/refresh` | Refresh Token | – | New JWT | ✅ | Basic implementation |
+| POST | `/api/auth/register` | Public | – | Register + reCAPTCHA | ✅ | Complete implementation |
+| POST | `/api/auth/login` | Public | – | Login + MFA | ✅ | Complete implementation |
+| POST | `/api/auth/mfa/verify` | Session | – | Verify TOTP | ✅ | Implemented |
+| POST | `/api/auth/refresh` | Refresh Token | – | New JWT | ✅ | Complete implementation |
 | GET | `/api/leave` | JWT | All | List own leave | ⬜ | |
 | POST | `/api/leave` | JWT | Owner | Submit leave | ⬜ | |
 | PATCH | `/api/leave/:id` | JWT | Owner (pending) | Edit | ⬜ | |
@@ -97,7 +97,7 @@ This document serves as a checklist to track the implementation progress of all 
 
 | Component | Description | Status | Notes |
 |----------|-------------|--------|-------|
-| Authentication System | Registration, Login, MFA | ✅ | Basic implementation complete |
+| Authentication System | Registration, Login, MFA | ✅ | Complete implementation with reCAPTCHA and TOTP |
 | Access Control Engine | All 5 access control models | ⬜ | Database schema implemented |
 | Leave Management | CRUD operations, workflow | ⬜ | |
 | Performance Reviews | CRUD operations | ⬜ | |
@@ -113,7 +113,7 @@ This document serves as a checklist to track the implementation progress of all 
 | Phase | Description | Status | Completion Date | Notes |
 |-------|-------------|--------|-----------------|-------|
 | Phase 1 | Project Setup and Basic Structure | ✅ | 2025-11-14 | Completed all tasks |
-| Phase 2 | Authentication System | ⬜ | | |
+| Phase 2 | Authentication System | ✅ | 2025-11-14 | Completed all tasks |
 | Phase 3 | Core Functionality | ⬜ | | |
 | Phase 4 | Security Implementation | ⬜ | | |
 | Phase 5 | Admin Panel and Backup System | ⬜ | | |

@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import authRoutes from './routes/auth.routes';
+import { authRateLimiter } from './middleware/rateLimiter';
 
 // Load environment variables
 dotenv.config();
@@ -17,6 +18,9 @@ app.use(helmet()); // Security headers
 app.use(cors()); // Cross-origin resource sharing
 app.use(cookieParser()); // Cookie parsing
 app.use(express.json()); // Parse JSON bodies
+
+// Apply rate limiting to authentication routes
+app.use('/api/auth/', authRateLimiter);
 
 // Basic health check endpoint
 app.get('/health', (req, res) => {
