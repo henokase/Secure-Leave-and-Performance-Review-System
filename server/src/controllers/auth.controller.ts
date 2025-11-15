@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
+import logger from '../services/logger.service';
 
 const authService = new AuthService();
 
@@ -47,7 +48,7 @@ export class AuthController {
         },
       });
     } catch (error: any) {
-      console.error('Registration error:', error);
+      logger.error('Registration error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -72,6 +73,7 @@ export class AuthController {
 
       // Check if result is an error
       if ('error' in result) {
+        logger.warn('Login failed', { username, error: result.error });
         res.status(401).json({ 
           status: 'error', 
           message: result.error
@@ -102,6 +104,7 @@ export class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
+      logger.info('User login successful', { userId: user.id, username: user.username });
       res.status(200).json({
         status: 'success',
         message: 'Login successful',
@@ -117,7 +120,7 @@ export class AuthController {
         },
       });
     } catch (error: any) {
-      console.error('Login error:', error);
+      logger.error('Login error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: error.message || 'Internal server error' 
@@ -142,6 +145,7 @@ export class AuthController {
 
       // Check if result is an error
       if ('error' in result) {
+        logger.warn('MFA verification failed', { userId, error: result.error });
         res.status(401).json({ 
           status: 'error', 
           message: result.error
@@ -159,6 +163,7 @@ export class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
+      logger.info('MFA verification successful', { userId });
       res.status(200).json({
         status: 'success',
         message: 'MFA verification successful',
@@ -167,7 +172,7 @@ export class AuthController {
         },
       });
     } catch (error: any) {
-      console.error('MFA verification error:', error);
+      logger.error('MFA verification error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -190,6 +195,7 @@ export class AuthController {
       const newAccessToken = await authService.refreshAccessToken(refreshToken);
 
       if (!newAccessToken) {
+        logger.warn('Invalid refresh token attempt');
         res.status(401).json({ 
           status: 'error', 
           message: 'Invalid refresh token' 
@@ -197,6 +203,7 @@ export class AuthController {
         return;
       }
 
+      logger.info('Token refreshed successfully');
       res.status(200).json({
         status: 'success',
         message: 'Token refreshed successfully',
@@ -205,7 +212,7 @@ export class AuthController {
         },
       });
     } catch (error: any) {
-      console.error('Refresh token error:', error);
+      logger.error('Refresh token error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -231,6 +238,7 @@ export class AuthController {
 
       // Check if result is an error
       if ('error' in result) {
+        logger.warn('Enable MFA failed', { userId, error: result.error });
         res.status(400).json({ 
           status: 'error', 
           message: result.error
@@ -241,6 +249,7 @@ export class AuthController {
       // If successful, result contains secret and QR code
       const { secret, qrCode } = result;
 
+      logger.info('MFA enabled successfully', { userId });
       res.status(200).json({
         status: 'success',
         message: 'MFA enabled successfully',
@@ -250,7 +259,7 @@ export class AuthController {
         },
       });
     } catch (error: any) {
-      console.error('Enable MFA error:', error);
+      logger.error('Enable MFA error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -275,6 +284,7 @@ export class AuthController {
       const result = await authService.disableMFA(userId);
 
       if (!result) {
+        logger.warn('Disable MFA failed', { userId });
         res.status(400).json({ 
           status: 'error', 
           message: 'Failed to disable MFA' 
@@ -282,12 +292,13 @@ export class AuthController {
         return;
       }
 
+      logger.info('MFA disabled successfully', { userId });
       res.status(200).json({
         status: 'success',
         message: 'MFA disabled successfully',
       });
     } catch (error: any) {
-      console.error('Disable MFA error:', error);
+      logger.error('Disable MFA error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 

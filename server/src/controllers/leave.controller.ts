@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { LeaveService } from '../services/leave.service';
+import logger from '../services/logger.service';
 
 const leaveService = new LeaveService();
 
@@ -33,13 +34,14 @@ export class LeaveController {
       
       const leave = await leaveService.createLeave(userId, leaveData);
       
+      logger.info('Leave request created', { userId, leaveId: leave.id });
       res.status(201).json({
         status: 'success',
         message: 'Leave request created successfully',
         data: { leave },
       });
     } catch (error: any) {
-      console.error('Create leave error:', error);
+      logger.error('Create leave error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: error.message || 'Internal server error' 
@@ -54,13 +56,14 @@ export class LeaveController {
       
       const leaves = await leaveService.getLeavesByUser(userId);
       
+      logger.info('User leaves retrieved', { userId, count: leaves.length });
       res.status(200).json({
         status: 'success',
         message: 'Leaves retrieved successfully',
         data: { leaves },
       });
     } catch (error: any) {
-      console.error('Get leaves error:', error);
+      logger.error('Get leaves error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -77,6 +80,7 @@ export class LeaveController {
       const leave = await leaveService.getLeaveById(id);
       
       if (!leave) {
+        logger.warn('Leave not found', { userId, leaveId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Leave not found' 
@@ -86,6 +90,7 @@ export class LeaveController {
       
       // Check if user is authorized to view this leave
       if (leave.userId !== userId) {
+        logger.warn('Unauthorized access to leave', { userId, leaveId: id });
         res.status(403).json({ 
           status: 'error', 
           message: 'Unauthorized to view this leave' 
@@ -93,13 +98,14 @@ export class LeaveController {
         return;
       }
       
+      logger.info('Leave retrieved', { userId, leaveId: id });
       res.status(200).json({
         status: 'success',
         message: 'Leave retrieved successfully',
         data: { leave },
       });
     } catch (error: any) {
-      console.error('Get leave error:', error);
+      logger.error('Get leave error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -116,15 +122,20 @@ export class LeaveController {
       
       const leave = await leaveService.updateLeave(id, userId, leaveData);
       
+      logger.info('Leave updated', { userId, leaveId: id });
       res.status(200).json({
         status: 'success',
         message: 'Leave updated successfully',
         data: { leave },
       });
     } catch (error: any) {
-      console.error('Update leave error:', error);
+      const userId = (req as any).user.userId; // Get userId from authenticated user
+      const { id } = req.params;
+      
+      logger.error('Update leave error', { error: error.message, stack: error.stack });
       
       if (error.message === 'Leave not found') {
+        logger.warn('Leave not found for update', { userId, leaveId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Leave not found' 
@@ -133,6 +144,7 @@ export class LeaveController {
       }
       
       if (error.message === 'Unauthorized') {
+        logger.warn('Unauthorized leave update', { userId, leaveId: id });
         res.status(403).json({ 
           status: 'error', 
           message: 'Unauthorized to update this leave' 
@@ -141,6 +153,7 @@ export class LeaveController {
       }
       
       if (error.message.includes('Cannot update')) {
+        logger.warn('Cannot update leave', { userId, leaveId: id, reason: error.message });
         res.status(400).json({ 
           status: 'error', 
           message: error.message 
@@ -163,15 +176,20 @@ export class LeaveController {
       
       const leave = await leaveService.deleteLeave(id, userId);
       
+      logger.info('Leave deleted', { userId, leaveId: id });
       res.status(200).json({
         status: 'success',
         message: 'Leave deleted successfully',
         data: { leave },
       });
     } catch (error: any) {
-      console.error('Delete leave error:', error);
+      const userId = (req as any).user.userId; // Get userId from authenticated user
+      const { id } = req.params;
+      
+      logger.error('Delete leave error', { error: error.message, stack: error.stack });
       
       if (error.message === 'Leave not found') {
+        logger.warn('Leave not found for deletion', { userId, leaveId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Leave not found' 
@@ -180,6 +198,7 @@ export class LeaveController {
       }
       
       if (error.message === 'Unauthorized') {
+        logger.warn('Unauthorized leave deletion', { userId, leaveId: id });
         res.status(403).json({ 
           status: 'error', 
           message: 'Unauthorized to delete this leave' 
@@ -188,6 +207,7 @@ export class LeaveController {
       }
       
       if (error.message.includes('Cannot delete')) {
+        logger.warn('Cannot delete leave', { userId, leaveId: id, reason: error.message });
         res.status(400).json({ 
           status: 'error', 
           message: error.message 
@@ -210,13 +230,14 @@ export class LeaveController {
       
       const leaves = await leaveService.getPendingLeaves();
       
+      logger.info('Pending leaves retrieved', { count: leaves.length });
       res.status(200).json({
         status: 'success',
         message: 'Pending leaves retrieved successfully',
         data: { leaves },
       });
     } catch (error: any) {
-      console.error('Get pending leaves error:', error);
+      logger.error('Get pending leaves error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -242,15 +263,19 @@ export class LeaveController {
       
       const leave = await leaveService.processLeave(id, approvedByUserId, action);
       
+      logger.info('Leave processed', { leaveId: id, action, approvedByUserId });
       res.status(200).json({
         status: 'success',
         message: `Leave request ${action.toLowerCase()} successfully`,
         data: { leave },
       });
     } catch (error: any) {
-      console.error('Process leave error:', error);
+      const { id } = req.params;
+      
+      logger.error('Process leave error', { error: error.message, stack: error.stack });
       
       if (error.message === 'Leave not found') {
+        logger.warn('Leave not found for processing', { leaveId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Leave not found' 
@@ -259,6 +284,7 @@ export class LeaveController {
       }
       
       if (error.message.includes('already been processed')) {
+        logger.warn('Leave already processed', { leaveId: id, reason: error.message });
         res.status(400).json({ 
           status: 'error', 
           message: error.message 

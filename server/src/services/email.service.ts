@@ -1,5 +1,6 @@
 import nodemailer, { Transporter, SentMessageInfo } from 'nodemailer';
 import { defaultEmailConfig, EmailConfig } from '../config/email.config';
+import logger from './logger.service';
 
 export class EmailService {
   private transporter: Transporter;
@@ -22,10 +23,10 @@ export class EmailService {
   async verifyConnection(): Promise<boolean> {
     try {
       await this.transporter.verify();
-      console.log('Email server is ready to send messages');
+      logger.info('Email server is ready to send messages');
       return true;
-    } catch (error) {
-      console.error('Email server connection failed:', error);
+    } catch (error: any) {
+      logger.error('Email server connection failed', { error: error.message, stack: error.stack });
       return false;
     }
   }
@@ -46,10 +47,10 @@ export class EmailService {
         html
       });
 
-      console.log('Email sent successfully:', info.messageId);
+      logger.info('Email sent successfully', { messageId: info.messageId, subject, to });
       return info;
-    } catch (error) {
-      console.error('Error sending email:', error);
+    } catch (error: any) {
+      logger.error('Error sending email', { error: error.message, stack: error.stack, subject, to });
       throw error;
     }
   }

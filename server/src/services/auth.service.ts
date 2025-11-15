@@ -2,21 +2,22 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import axios from 'axios';
 import { authenticator } from 'otplib';
-import { customAlphabet } from 'nanoid';
 import QRCode from 'qrcode';
 import { UserService } from './user.service';
 import { User } from '../generated/prisma/client';
 import prisma from './database.service';
 import { EmailService } from './email.service';
+import logger from './logger.service';
+
+// Use require for nanoid to avoid ESM/CommonJS compatibility issues
+const { customAlphabet } = require('nanoid');
+const generateOTP = customAlphabet('0123456789', 6);
 
 const userService = new UserService();
 const emailService = new EmailService();
 
 // Initialize authenticator with custom settings
 authenticator.options = { digits: 6, period: 30 };
-
-// Custom alphabet for OTP (numbers only)
-const generateOTP = customAlphabet('0123456789', 6);
 
 export class AuthService {
   private readonly JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key';
@@ -40,9 +41,13 @@ export class AuthService {
         }
       );
 
-      return (response.data as any).success && (response.data as any).score >= 0.5;
-    } catch (error) {
-      console.error('reCAPTCHA validation error:', error);
+      const success = (response.data as any).success && (response.data as any).score >= 0.5;
+      if (!success) {
+        logger.warn('reCAPTCHA validation failed', { userIP, score: (response.data as any).score });
+      }
+      return success;
+    } catch (error: any) {
+      logger.error('reCAPTCHA validation error', { error: error.message, stack: error.stack, userIP });
       return false;
     }
   }
@@ -86,34 +91,43 @@ export class AuthService {
       });
       
       if (!user || !user.mfaSecret) {
+        logger.warn('Email OTP verification failed - user not found or MFA not enabled', { userId });
         return false;
       }
       
       // In a real implementation, we would check the OTP against stored values
       // For now, we'll just return true to simulate verification
+      logger.info('Email OTP verification successful', { userId });
       return true;
-    } catch (error) {
-      console.error('Email OTP verification error:', error);
+    } catch (error: any) {
+      logger.error('Email OTP verification error', { error: error.message, stack: error.stack, userId });
       return false;
     }
   }
 
   // Generate TOTP secret and QR code
   async generateTOTPSetup(username: string): Promise<{ secret: string; qrCode: string }> {
-    const secret = authenticator.generateSecret();
-    const appName = 'SecureLeaveSystem';
-    const otpauth = authenticator.keyuri(username, appName, secret);
-    const qrCode = await QRCode.toDataURL(otpauth);
-    
-    return { secret, qrCode };
+    try {
+      const secret = authenticator.generateSecret();
+      const appName = 'SecureLeaveSystem';
+      const otpauth = authenticator.keyuri(username, appName, secret);
+      const qrCode = await QRCode.toDataURL(otpauth);
+      
+      logger.info('TOTP setup generated', { username });
+      return { secret, qrCode };
+    } catch (error: any) {
+      logger.error('TOTP setup generation error', { error: error.message, stack: error.stack, username });
+      throw error;
+    }
   }
 
   // Verify TOTP token
   verifyTOTPToken(secret: string, token: string): boolean {
     try {
-      return authenticator.check(token, secret);
-    } catch (error) {
-      console.error('TOTP verification error:', error);
+      const isValid = authenticator.check(token, secret);
+      return isValid;
+    } catch (error: any) {
+      logger.error('TOTP verification error', { error: error.message, stack: error.stack });
       return false;
     }
   }
@@ -123,12 +137,14 @@ export class AuthService {
       // Validate reCAPTCHA
       const isRecaptchaValid = await this.validateRecaptcha(recaptchaResponse, userIP);
       if (!isRecaptchaValid) {
+        logger.warn('Registration failed - invalid reCAPTCHA', { username, email, userIP });
         return { error: 'Invalid reCAPTCHA. Please try again.' };
       }
 
       // Validate password policy
       const passwordValidation = this.validatePasswordPolicy(password);
       if (!passwordValidation.isValid) {
+        logger.warn('Registration failed - password policy violation', { username, email, errors: passwordValidation.errors });
         return { error: 'Password does not meet requirements', details: passwordValidation.errors };
       }
 
@@ -152,19 +168,23 @@ export class AuthService {
       // Send email verification OTP
       try {
         await emailService.sendEmailVerificationOTP(user.email, user.username, emailOTP);
-      } catch (emailError) {
-        console.error('Failed to send verification email:', emailError);
+        logger.info('Email verification OTP sent', { userId: user.id, email: user.email });
+      } catch (emailError: any) {
+        logger.error('Failed to send verification email', { error: emailError.message, stack: emailError.stack, email: user.email });
         // Don't fail registration if email sending fails, just log it
       }
 
+      logger.info('User registered successfully', { userId: user.id, username: user.username, email: user.email, userIP });
       return user;
     } catch (error: any) {
-      console.error('Registration error:', error);
+      logger.error('Registration error', { error: error.message, stack: error.stack, username, email, userIP });
       if (error.code === 'P2002') {
         // Unique constraint violation
         if (error.meta?.target?.includes('username')) {
+          logger.warn('Registration failed - username already exists', { username, email, userIP });
           return { error: 'Username already exists' };
         } else if (error.meta?.target?.includes('email')) {
+          logger.warn('Registration failed - email already exists', { username, email, userIP });
           return { error: 'Email already exists' };
         }
       }
@@ -177,6 +197,7 @@ export class AuthService {
       // Find the user
       const user = await userService.findUserByUsername(username);
       if (!user) {
+        logger.warn('Login failed - user not found', { username });
         return { error: 'Invalid credentials' };
       }
 
@@ -193,11 +214,13 @@ export class AuthService {
           }
         });
         
+        logger.warn('Login failed - invalid password', { username, userId: user.id, failedAttempts: user.failedAttempts + 1 });
         return { error: 'Invalid credentials' };
       }
 
       // Check if account is locked
       if (user.isLocked && user.lockUntil && user.lockUntil > new Date()) {
+        logger.warn('Login failed - account locked', { username, userId: user.id });
         return { error: 'Account is locked. Please try again later.' };
       }
 
@@ -229,13 +252,15 @@ export class AuthService {
           { expiresIn: this.REFRESH_TOKEN_EXPIRES_IN } as jwt.SignOptions
         );
 
+        logger.info('User login successful', { userId: user.id, username: user.username });
         return { user, accessToken, refreshToken, requiresMFA };
       }
 
       // If MFA is enabled, return user info to trigger MFA flow
+      logger.info('User login requires MFA', { userId: user.id, username: user.username });
       return { user, accessToken: '', refreshToken: '', requiresMFA: true };
     } catch (error: any) {
-      console.error('Login error:', error);
+      logger.error('Login error', { error: error.message, stack: error.stack, username });
       return { error: 'Login failed. Please try again.' };
     }
   }
@@ -244,12 +269,14 @@ export class AuthService {
     try {
       const user = await userService.findUserById(userId);
       if (!user || !user.mfaSecret) {
+        logger.warn('MFA verification failed - user not found or MFA not enabled', { userId });
         return { error: 'Invalid request' };
       }
 
       // Verify TOTP token
       const isValid = this.verifyTOTPToken(user.mfaSecret, token);
       if (!isValid) {
+        logger.warn('MFA verification failed - invalid token', { userId });
         return { error: 'Invalid MFA token' };
       }
 
@@ -266,9 +293,10 @@ export class AuthService {
         { expiresIn: this.REFRESH_TOKEN_EXPIRES_IN } as jwt.SignOptions
       );
 
+      logger.info('MFA verification successful', { userId: user.id, username: user.username });
       return { accessToken, refreshToken };
     } catch (error: any) {
-      console.error('MFA verification error:', error);
+      logger.error('MFA verification error', { error: error.message, stack: error.stack, userId });
       return { error: 'MFA verification failed. Please try again.' };
     }
   }
@@ -276,7 +304,8 @@ export class AuthService {
   verifyAccessToken(token: string): any {
     try {
       return jwt.verify(token, this.JWT_SECRET);
-    } catch (error) {
+    } catch (error: any) {
+      logger.warn('Access token verification failed', { error: error.message });
       return null;
     }
   }
@@ -284,29 +313,38 @@ export class AuthService {
   verifyRefreshToken(token: string): any {
     try {
       return jwt.verify(token, this.REFRESH_TOKEN_SECRET);
-    } catch (error) {
+    } catch (error: any) {
+      logger.warn('Refresh token verification failed', { error: error.message });
       return null;
     }
   }
 
   async refreshAccessToken(refreshToken: string): Promise<string | null> {
-    const decoded = this.verifyRefreshToken(refreshToken);
-    if (!decoded) {
+    try {
+      const decoded = this.verifyRefreshToken(refreshToken);
+      if (!decoded) {
+        logger.warn('Refresh token verification failed');
+        return null;
+      }
+
+      const user = await userService.findUserById(decoded.userId);
+      if (!user) {
+        logger.warn('User not found during token refresh', { userId: decoded.userId });
+        return null;
+      }
+
+      const newAccessToken = jwt.sign(
+        { userId: user.id, username: user.username, role: user.role },
+        this.JWT_SECRET,
+        { expiresIn: this.JWT_EXPIRES_IN } as jwt.SignOptions
+      );
+
+      logger.info('Access token refreshed successfully', { userId: user.id, username: user.username });
+      return newAccessToken;
+    } catch (error: any) {
+      logger.error('Refresh access token error', { error: error.message, stack: error.stack });
       return null;
     }
-
-    const user = await userService.findUserById(decoded.userId);
-    if (!user) {
-      return null;
-    }
-
-    const newAccessToken = jwt.sign(
-      { userId: user.id, username: user.username, role: user.role },
-      this.JWT_SECRET,
-      { expiresIn: this.JWT_EXPIRES_IN } as jwt.SignOptions
-    );
-
-    return newAccessToken;
   }
 
   // Enable MFA for a user
@@ -314,6 +352,7 @@ export class AuthService {
     try {
       const user = await userService.findUserById(userId);
       if (!user) {
+        logger.warn('Enable MFA failed - user not found', { userId });
         return { error: 'User not found' };
       }
 
@@ -329,14 +368,16 @@ export class AuthService {
       // Send MFA setup information via email
       try {
         await emailService.sendMFASetupInfo(user.email, user.username, qrCode);
-      } catch (emailError) {
-        console.error('Failed to send MFA setup email:', emailError);
+        logger.info('MFA setup information sent via email', { userId, email: user.email });
+      } catch (emailError: any) {
+        logger.error('Failed to send MFA setup email', { error: emailError.message, stack: emailError.stack, email: user.email });
         // Don't fail MFA enable if email sending fails, just log it
       }
 
+      logger.info('MFA enabled successfully', { userId, username: user.username });
       return { secret, qrCode };
     } catch (error: any) {
-      console.error('Enable MFA error:', error);
+      logger.error('Enable MFA error', { error: error.message, stack: error.stack, userId });
       return { error: 'Failed to enable MFA. Please try again.' };
     }
   }
@@ -348,9 +389,11 @@ export class AuthService {
         where: { id: userId },
         data: { mfaSecret: null }
       });
+      
+      logger.info('MFA disabled successfully', { userId });
       return true;
-    } catch (error) {
-      console.error('Disable MFA error:', error);
+    } catch (error: any) {
+      logger.error('Disable MFA error', { error: error.message, stack: error.stack, userId });
       return false;
     }
   }

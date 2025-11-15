@@ -15,100 +15,104 @@ This document outlines a comprehensive implementation plan for the Secure Leave 
 ### Phase 1: Project Setup and Basic Structure (Week 1)
 
 #### 1.1 Backend Setup
-- [ ] Initialize Node.js project with TypeScript support
-- [ ] Set up Express.js server
-- [ ] Configure environment variables management
-- [ ] Implement basic project structure:
+- [x] Initialize Node.js project with TypeScript support
+- [x] Set up Express.js server
+- [x] Configure environment variables management
+- [x] Implement basic project structure:
   - controllers/
   - middleware/
   - routes/
   - utils/
   - services/
   - config/
-- [ ] Set up basic server with health check endpoint
+- [x] Set up basic server with health check endpoint
 
 #### 1.2 Frontend Setup
-- [ ] Initialize React project with Vite and TypeScript
-- [ ] Configure Tailwind CSS
-- [ ] Set up routing with React Router
-- [ ] Implement basic project structure:
+- [x] Initialize React project with Vite and TypeScript
+- [x] Configure Tailwind CSS
+- [x] Set up routing with React Router
+- [x] Implement basic project structure:
   - components/
   - pages/
   - hooks/
   - services/
   - utils/
   - contexts/
-- [ ] Create basic layout components
+- [x] Create basic layout components
 
 #### 1.3 Database Setup
-- [ ] Install and configure PostgreSQL
-- [ ] Set up Prisma ORM
-- [ ] Define initial database schema based on requirements
-- [ ] Implement database connection and migration scripts
+- [x] Install and configure PostgreSQL
+- [x] Set up Prisma ORM
+- [x] Define initial database schema based on requirements
+- [x] Implement database connection and migration scripts
 
 ### Phase 2: Authentication System (Week 1)
 
 #### 2.1 User Registration
-- [ ] Implement user registration endpoint
-- [ ] Integrate reCAPTCHA v3 validation
-- [ ] Implement email OTP generation and verification
-- [ ] Enforce password policy (8+ chars, letter, number, symbol)
-- [ ] Hash passwords using Argon2id
+- [x] Implement user registration endpoint
+- [x] Integrate reCAPTCHA v3 validation
+- [x] Implement email OTP generation and verification
+- [x] Enforce password policy (8+ chars, letter, number, symbol)
+- [x] Hash passwords using Argon2id
 
 #### 2.2 Secure Login
-- [ ] Implement login endpoint with JWT token generation
-- [ ] Implement session management
-- [ ] Add rate limiting to prevent brute force attacks
-- [ ] Implement account lockout after 5 failed attempts
+- [x] Implement login endpoint with JWT token generation
+- [x] Implement session management
+- [x] Add rate limiting to prevent brute force attacks
+- [x] Implement account lockout after 5 failed attempts
 
 #### 2.3 MFA Implementation
-- [ ] Implement TOTP setup (QR code generation)
-- [ ] Implement TOTP verification endpoint
-- [ ] Store MFA secrets securely
-- [ ] Create MFA recovery mechanisms
+- [x] Implement TOTP setup (QR code generation)
+- [x] Implement TOTP verification endpoint
+- [x] Store MFA secrets securely
+- [x] Create MFA recovery mechanisms
 
 ### Phase 3: Core Functionality (Week 2)
 
 #### 3.1 Leave Management System
-- [ ] Implement leave request submission
-- [ ] Create leave request listing endpoints
-- [ ] Implement leave request editing (for pending requests)
-- [ ] Create approval/rejection workflow
-- [ ] Implement filtering and pagination
+- [x] Implement leave request submission
+- [x] Create leave request listing endpoints
+- [x] Implement leave request editing (for pending requests)
+- [x] Create approval/rejection workflow
+- [x] Implement filtering and pagination
 
 #### 3.2 Performance Review System
-- [ ] Implement performance review creation
-- [ ] Create review listing endpoints
-- [ ] Implement review viewing functionality
-- [ ] Add rating and comment validation
+- [x] Implement performance review creation
+- [x] Create review listing endpoints
+- [x] Implement review viewing functionality
+- [x] Add rating and comment validation
 
 #### 3.3 Dashboard Implementation
-- [ ] Create role-based dashboard views
-- [ ] Implement KPI cards for different user roles
-- [ ] Add quick action buttons
-- [ ] Implement data visualization components
+- [x] Create role-based dashboard views
+- [x] Implement KPI cards for different user roles
+- [x] Add quick action buttons
+- [x] Implement data visualization components
 
 ### Phase 4: Security Implementation (Week 3)
 
 #### 4.1 Access Control Models
-- [ ] Implement MAC (Mandatory Access Control)
-- [ ] Implement DAC (Discretionary Access Control)
-- [ ] Implement RBAC (Role-Based Access Control)
-- [ ] Implement RuBAC (Rule-Based Access Control)
-- [ ] Implement ABAC (Attribute-Based Access Control)
+- [x] Implement MAC (Mandatory Access Control)
+- [x] Implement DAC (Discretionary Access Control)
+- [x] Implement RBAC (Role-Based Access Control)
+- [x] Implement RuBAC (Rule-Based Access Control)
+- [x] Implement ABAC (Attribute-Based Access Control)
+- [x] Enhance access control with resource pre-fetching
+- [x] Add configurable working hours for RuBAC
+- [x] Integrate RBAC and MAC middleware in routes
 
 #### 4.2 Advanced Security Features
-- [ ] Implement JWT refresh token mechanism
-- [ ] Add CSRF protection
-- [ ] Configure Helmet.js for HTTP header security
-- [ ] Set up CORS policies
-- [ ] Implement input validation and sanitization
+- [x] Implement JWT refresh token mechanism
+- [x] Add CSRF protection
+- [x] Configure Helmet.js for HTTP header security
+- [x] Set up CORS policies
+- [x] Implement input validation and sanitization
 
 #### 4.3 Logging System
-- [ ] Implement Winston logger
-- [ ] Create encrypted audit logging system (AES-256-GCM)
-- [ ] Log all user actions with timestamps and IP addresses
-- [ ] Implement log rotation and retention policies
+- [x] Implement Winston logger
+- [x] Create encrypted audit logging system (AES-256-GCM)
+- [x] Log all user actions with timestamps and IP addresses
+- [x] Implement log rotation and retention policies
+- [x] Replace all console statements with structured logging
 
 ### Phase 5: Admin Panel and Backup System (Week 3)
 

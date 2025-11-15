@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { ReviewService } from '../services/review.service';
+import logger from '../services/logger.service';
 
 const reviewService = new ReviewService();
 
@@ -30,15 +31,17 @@ export class ReviewController {
       
       const review = await reviewService.createReview(reviewerId, reviewData);
       
+      logger.info('Performance review created', { reviewerId, reviewId: review.id });
       res.status(201).json({
         status: 'success',
         message: 'Performance review created successfully',
         data: { review },
       });
     } catch (error: any) {
-      console.error('Create review error:', error);
+      logger.error('Create review error', { error: error.message, stack: error.stack });
       
       if (error.message === 'Cannot write a review for yourself') {
+        logger.warn('Attempt to write self-review', { error: error.message });
         res.status(400).json({ 
           status: 'error', 
           message: error.message 
@@ -60,13 +63,14 @@ export class ReviewController {
       
       const reviews = await reviewService.getReviewsByReviewer(reviewerId);
       
+      logger.info('User reviews retrieved', { reviewerId, count: reviews.length });
       res.status(200).json({
         status: 'success',
         message: 'Reviews retrieved successfully',
         data: { reviews },
       });
     } catch (error: any) {
-      console.error('Get reviews error:', error);
+      logger.error('Get reviews error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -81,13 +85,14 @@ export class ReviewController {
       
       const reviews = await reviewService.getReviewsByEmployee(employeeId);
       
+      logger.info('Employee reviews retrieved', { employeeId, count: reviews.length });
       res.status(200).json({
         status: 'success',
         message: 'Employee reviews retrieved successfully',
         data: { reviews },
       });
     } catch (error: any) {
-      console.error('Get employee reviews error:', error);
+      logger.error('Get employee reviews error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -104,6 +109,7 @@ export class ReviewController {
       const review = await reviewService.getReviewById(id);
       
       if (!review) {
+        logger.warn('Review not found', { userId, reviewId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Review not found' 
@@ -113,6 +119,7 @@ export class ReviewController {
       
       // Check if user is authorized to view this review
       if (review.reviewerId !== userId && review.employeeId !== userId) {
+        logger.warn('Unauthorized access to review', { userId, reviewId: id });
         res.status(403).json({ 
           status: 'error', 
           message: 'Unauthorized to view this review' 
@@ -120,13 +127,14 @@ export class ReviewController {
         return;
       }
       
+      logger.info('Review retrieved', { userId, reviewId: id });
       res.status(200).json({
         status: 'success',
         message: 'Review retrieved successfully',
         data: { review },
       });
     } catch (error: any) {
-      console.error('Get review error:', error);
+      logger.error('Get review error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
@@ -152,15 +160,20 @@ export class ReviewController {
       
       const review = await reviewService.updateReview(id, reviewerId, reviewData);
       
+      logger.info('Review updated', { reviewerId, reviewId: id });
       res.status(200).json({
         status: 'success',
         message: 'Review updated successfully',
         data: { review },
       });
     } catch (error: any) {
-      console.error('Update review error:', error);
+      const reviewerId = (req as any).user.userId; // Get userId from authenticated user
+      const { id } = req.params;
+      
+      logger.error('Update review error', { error: error.message, stack: error.stack });
       
       if (error.message === 'Review not found') {
+        logger.warn('Review not found for update', { reviewerId, reviewId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Review not found' 
@@ -169,6 +182,7 @@ export class ReviewController {
       }
       
       if (error.message === 'Unauthorized') {
+        logger.warn('Unauthorized review update', { reviewerId, reviewId: id });
         res.status(403).json({ 
           status: 'error', 
           message: 'Unauthorized to update this review' 
@@ -191,15 +205,20 @@ export class ReviewController {
       
       const review = await reviewService.deleteReview(id, reviewerId);
       
+      logger.info('Review deleted', { reviewerId, reviewId: id });
       res.status(200).json({
         status: 'success',
         message: 'Review deleted successfully',
         data: { review },
       });
     } catch (error: any) {
-      console.error('Delete review error:', error);
+      const reviewerId = (req as any).user.userId; // Get userId from authenticated user
+      const { id } = req.params;
+      
+      logger.error('Delete review error', { error: error.message, stack: error.stack });
       
       if (error.message === 'Review not found') {
+        logger.warn('Review not found for deletion', { reviewerId, reviewId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Review not found' 
@@ -208,6 +227,7 @@ export class ReviewController {
       }
       
       if (error.message === 'Unauthorized') {
+        logger.warn('Unauthorized review deletion', { reviewerId, reviewId: id });
         res.status(403).json({ 
           status: 'error', 
           message: 'Unauthorized to delete this review' 
