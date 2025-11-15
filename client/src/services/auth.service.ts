@@ -25,22 +25,27 @@ interface LoginRequest {
   recaptchaResponse: string;
 }
 
-// Register response data
+// Register response data: pending registration + MFA setup details
 interface RegisterResponseData {
-  user: Omit<User, 'mfaSecret'>;
+  pendingId: string;
+  qrCode: string;
+  secret: string;
+  backupCodes: string[];
 }
 
 // Login response data
 interface LoginResponseData {
-  user: User;
-  accessToken: string;
+  user?: User;
+  accessToken?: string;
   requiresMFA: boolean;
+  userId?: string;
 }
 
 // MFA verification request
 interface MFAVerifyRequest {
   userId: string;
   token: string;
+  backupCode?: string;
 }
 
 // MFA verification response
@@ -74,8 +79,12 @@ class AuthService {
   async login(data: LoginRequest): Promise<ApiResponse<LoginResponseData>> {
     const response = await apiService.post<LoginResponseData>('/auth/login', data);
     
-    // If login is successful, store the access token
-    if (response.status === 'success' && response.data.accessToken) {
+    // If login is successful and MFA is not required, store the access token
+    if (
+      response.status === 'success' &&
+      response.data.accessToken &&
+      !response.data.requiresMFA
+    ) {
       apiService.setAccessToken(response.data.accessToken);
     }
     
@@ -115,6 +124,17 @@ class AuthService {
     } finally {
       apiService.setAccessToken(null);
     }
+  }
+
+  // Complete MFA-based registration after user verifies TOTP code
+  async completeRegistration(
+    pendingId: string,
+    token: string
+  ): Promise<ApiResponse<{ success: true }>> {
+    return apiService.post<{ success: true }>('/auth/mfa/setup/verify', {
+      pendingId,
+      token,
+    });
   }
 
   // Get current user from token

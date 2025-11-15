@@ -55,7 +55,12 @@ const Login: React.FC = () => {
     window.grecaptcha.reset();
     
     if (response && response.status === 'success') {
-      navigate('/dashboard');
+      if (response.data?.requiresMFA) {
+        const userId = (response.data as any).userId || (response.data as any).user?.id;
+        navigate('/mfa-login', { state: { userId } });
+      } else {
+        navigate('/dashboard');
+      }
     }
   };
 

@@ -32,20 +32,17 @@ export class AuthController {
         return;
       }
 
-      // If successful, result is a User
-      const user = result;
+      // If successful, result contains pending registration and MFA setup info
+      const { pendingId, qrCode, secret, backupCodes } = result;
 
       res.status(201).json({
         status: 'success',
-        message: 'User registered successfully. Please check your email for verification.',
+        message: 'Registration initialized. Please complete MFA setup to activate your account.',
         data: {
-          user: {
-            id: user.id,
-            username: user.username,
-            email: user.email,
-            role: user.role,
-            clearance: user.clearance,
-          },
+          pendingId,
+          qrCode,
+          secret,
+          backupCodes,
         },
       });
     } catch (error: any) {
@@ -53,6 +50,41 @@ export class AuthController {
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 
+      });
+    }
+  }
+
+  async completeRegistration(req: Request, res: Response): Promise<void> {
+    try {
+      const { pendingId, token } = req.body;
+
+      if (!pendingId || !token) {
+        res.status(400).json({
+          status: 'error',
+          message: 'Pending registration ID and verification code are required',
+        });
+        return;
+      }
+
+      const result = await authService.completeRegistration(pendingId, token);
+
+      if ('error' in result) {
+        res.status(400).json({
+          status: 'error',
+          message: result.error,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        status: 'success',
+        message: 'MFA setup complete. You can now log in.',
+      });
+    } catch (error: any) {
+      logger.error('Complete registration error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
       });
     }
   }
@@ -145,18 +177,18 @@ export class AuthController {
 
   async verifyMFA(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, token } = req.body;
+      const { userId, token, backupCode } = req.body;
 
       // Basic validation
-      if (!userId || !token) {
+      if (!userId || (!token && !backupCode)) {
         res.status(400).json({ 
           status: 'error', 
-          message: 'User ID and token are required' 
+          message: 'User ID and either a token or backup code are required' 
         });
         return;
       }
 
-      const result = await authService.verifyMFA(userId, token);
+      const result = await authService.verifyMFA(userId, token, backupCode);
 
       // Check if result is an error
       if ('error' in result) {

@@ -10,8 +10,8 @@ interface AuthContextType {
   isLoading: boolean;
   error: string | null;
   register: (params: { username: string; email: string; password: string; recaptchaResponse: string }) => Promise<ApiResponse<any> | null>;
-  login: (params: { username: string; password: string }) => Promise<ApiResponse<any> | null>;
-  verifyMFA: (params: { userId: string; token: string }) => Promise<ApiResponse<any> | null>;
+  login: (params: { username: string; password: string; recaptchaResponse: string }) => Promise<ApiResponse<any> | null>;
+  verifyMFA: (params: { userId: string; token: string; backupCode?: string }) => Promise<ApiResponse<any> | null>;
   logout: () => void;
   refresh: () => Promise<ApiResponse<any> | null>;
 }

@@ -5,6 +5,7 @@ import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { UserService } from './user.service';
 import { User } from '../generated/prisma/client';
+
 import prisma from './database.service';
 import { EmailService } from './email.service';
 import logger from './logger.service';
@@ -14,12 +15,14 @@ const { customAlphabet } = require('nanoid');
 const generateOTP = customAlphabet('0123456789', 6);
 
 const userService = new UserService();
+
 const emailService = new EmailService();
 
 // Initialize authenticator with custom settings
-authenticator.options = { digits: 6, period: 30 };
+authenticator.options = { digits: 6, period: 30, window: 1 };
 
 export class AuthService {
+
   private readonly JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key';
   private readonly JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '15m';
   private readonly REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET || 'your-super-secret-refresh-token-key';
@@ -159,6 +162,30 @@ export class AuthService {
     }
   }
 
+  // Generate 8 one-time backup codes
+  generateBackupCodes(): string[] {
+    const codes: string[] = [];
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // avoid confusing chars
+    const codeLength = 10;
+    const generateCode = () => {
+      let code = '';
+      for (let i = 0; i < codeLength; i++) {
+        const idx = Math.floor(Math.random() * alphabet.length);
+        code += alphabet[idx];
+      }
+      return code;
+    };
+
+    while (codes.length < 8) {
+      const code = generateCode();
+      if (!codes.includes(code)) {
+        codes.push(code);
+      }
+    }
+
+    return codes;
+  }
+
   // Verify TOTP token
   verifyTOTPToken(secret: string, token: string): boolean {
     try {
@@ -170,7 +197,16 @@ export class AuthService {
     }
   }
 
-  async register(username: string, email: string, password: string, recaptchaResponse: string, userIP: string): Promise<User | { error: string; details?: string[] }> {
+  async register(
+    username: string,
+    email: string,
+    password: string,
+    recaptchaResponse: string,
+    userIP: string
+  ): Promise<
+    | { pendingId: string; qrCode: string; secret: string; backupCodes: string[] }
+    | { error: string; details?: string[] }
+  > {
     try {
       // Validate reCAPTCHA
       const isRecaptchaValid = await this.validateRecaptcha(recaptchaResponse, userIP);
@@ -190,31 +226,37 @@ export class AuthService {
       const saltRounds = 10;
       const passwordHash = await bcrypt.hash(password, saltRounds);
 
-      // Generate email OTP for verification
-      const emailOTP = this.generateEmailOTP();
+      // Generate TOTP secret, QR code, and backup codes for MFA setup
+      const { secret, qrCode } = await this.generateTOTPSetup(username);
+      const backupCodes = this.generateBackupCodes();
 
-      // Create the user
-      const user = await userService.createUser({
-        username,
-        email,
-        passwordHash,
-        role: 'EMPLOYEE', // Default role
-        clearance: 'PUBLIC', // Default clearance
-        mfaSecret: emailOTP, // Store email OTP temporarily
-        refreshTokenVersion: 0, // Initialize refresh token version
+      // Create a pending registration entry; final User is created after TOTP verification
+      const pending = await prisma.pendingUserRegistration.create({
+        data: {
+          username,
+          email,
+          passwordHash,
+          role: 'EMPLOYEE',
+          clearance: 'PUBLIC',
+          totpSecret: secret,
+          backupCodes,
+          // expiresAt: new Date(Date.now() + 60 * 60 * 1000), // optional expiry
+        },
       });
 
-      // Send email verification OTP
-      try {
-        await emailService.sendEmailVerificationOTP(user.email, user.username, emailOTP);
-        logger.info('Email verification OTP sent', { userId: user.id, email: user.email });
-      } catch (emailError: any) {
-        logger.error('Failed to send verification email', { error: emailError.message, stack: emailError.stack, email: user.email });
-        // Don't fail registration if email sending fails, just log it
-      }
+      logger.info('Pending user registration created', {
+        pendingId: pending.id,
+        username,
+        email,
+        userIP,
+      });
 
-      logger.info('User registered successfully', { userId: user.id, username: user.username, email: user.email, userIP });
-      return user;
+      return {
+        pendingId: pending.id,
+        qrCode,
+        secret,
+        backupCodes,
+      };
     } catch (error: any) {
       logger.error('Registration error', { error: error.message, stack: error.stack, username, email, userIP });
       if (error.code === 'P2002') {
@@ -228,6 +270,66 @@ export class AuthService {
         }
       }
       return { error: 'Registration failed. Please try again.' };
+    }
+  }
+
+  // Complete registration after user successfully verifies TOTP on the MFA setup page
+  async completeRegistration(pendingId: string, token: string): Promise<{ success: true } | { error: string }> {
+    try {
+      const pending = await prisma.pendingUserRegistration.findUnique({
+        where: { id: pendingId },
+      });
+
+      if (!pending) {
+        logger.warn('Complete registration failed - pending registration not found', { pendingId });
+        return { error: 'Registration session not found or expired.' };
+      }
+
+      // Optional expiry check
+      if (pending.expiresAt && pending.expiresAt < new Date()) {
+        logger.warn('Complete registration failed - pending registration expired', { pendingId });
+        await prisma.pendingUserRegistration.delete({ where: { id: pendingId } });
+        return { error: 'Registration session has expired. Please register again.' };
+      }
+
+      // Verify TOTP token using the stored secret
+      const isValid = this.verifyTOTPToken(pending.totpSecret, token);
+      if (!isValid) {
+        logger.warn('Complete registration failed - invalid TOTP token', { pendingId });
+        return { error: 'Invalid verification code. Please try again.' };
+      }
+
+      // Create the final User record
+      const user = await prisma.user.create({
+        data: {
+          username: pending.username,
+          email: pending.email,
+          passwordHash: pending.passwordHash,
+          role: pending.role,
+          clearance: pending.clearance,
+          mfaSecret: pending.totpSecret,
+          backupCodes: pending.backupCodes,
+          refreshTokenVersion: 0,
+        },
+      });
+
+      // Clean up pending registration
+      await prisma.pendingUserRegistration.delete({ where: { id: pendingId } });
+
+      logger.info('User registration completed after MFA setup', {
+        userId: user.id,
+        username: user.username,
+        email: user.email,
+      });
+
+      return { success: true };
+    } catch (error: any) {
+      logger.error('Complete registration error', {
+        error: error.message,
+        stack: error.stack,
+        pendingId,
+      });
+      return { error: 'Failed to complete registration. Please try again.' };
     }
   }
 
@@ -304,7 +406,11 @@ export class AuthService {
     }
   }
 
-  async verifyMFA(userId: string, token: string): Promise<{ accessToken: string; refreshToken: string } | { error: string }> {
+  async verifyMFA(
+    userId: string,
+    token: string,
+    backupCode?: string
+  ): Promise<{ accessToken: string; refreshToken: string } | { error: string }> {
     try {
       const user = await userService.findUserById(userId);
       if (!user || !user.mfaSecret) {
@@ -312,11 +418,30 @@ export class AuthService {
         return { error: 'Invalid request' };
       }
 
-      // Verify TOTP token
-      const isValid = this.verifyTOTPToken(user.mfaSecret, token);
+      let isValid = false;
+
+      // First, allow using a one-time backup code if provided
+      if (backupCode) {
+        const hasCode = user.backupCodes && user.backupCodes.includes(backupCode);
+        if (hasCode) {
+          // Remove the used backup code
+          const remainingCodes = user.backupCodes.filter((code) => code !== backupCode);
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { backupCodes: { set: remainingCodes } },
+          });
+          logger.info('MFA verified using backup code', { userId });
+          isValid = true;
+        }
+      }
+
+      // If not using backup code, verify TOTP token
       if (!isValid) {
-        logger.warn('MFA verification failed - invalid token', { userId });
-        return { error: 'Invalid MFA token' };
+        isValid = this.verifyTOTPToken(user.mfaSecret, token);
+        if (!isValid) {
+          logger.warn('MFA verification failed - invalid token', { userId });
+          return { error: 'Invalid MFA token' };
+        }
       }
 
       // Generate tokens

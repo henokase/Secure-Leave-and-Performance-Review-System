@@ -22,6 +22,15 @@ interface LoginParams {
 interface MFAVerifyParams {
   userId: string;
   token: string;
+  backupCode?: string;
+}
+
+// Register response data (matches backend /auth/register response)
+interface RegisterResponseData {
+  pendingId: string;
+  qrCode: string;
+  secret: string;
+  backupCodes: string[];
 }
 
 export const useAuth = () => {
@@ -29,9 +38,10 @@ export const useAuth = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(authService.isAuthenticated());
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [completeRegistration, setCompleteRegistration] = useState<RegisterResponseData | null>(null);
 
-  // Register a new user
-  const register = async (params: RegisterParams): Promise<ApiResponse<any> | null> => {
+  // Register a new user (returns pendingId + MFA setup info)
+  const register = async (params: RegisterParams): Promise<ApiResponse<RegisterResponseData> | null> => {
     setIsLoading(true);
     setError(null);
     
@@ -43,6 +53,7 @@ export const useAuth = () => {
         return response;
       }
       
+      setCompleteRegistration(response.data);
       return response;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
@@ -66,10 +77,12 @@ export const useAuth = () => {
         return response;
       }
       
-      // Update user state
-      const currentUser = authService.getCurrentUser();
-      setUser(currentUser);
-      setIsAuthenticated(true);
+      // If MFA is not required, user is fully authenticated
+      if (!response.data.requiresMFA) {
+        const currentUser = authService.getCurrentUser();
+        setUser(currentUser);
+        setIsAuthenticated(true);
+      }
       
       return response;
     } catch (err) {
@@ -179,5 +192,6 @@ export const useAuth = () => {
     verifyMFA,
     logout,
     refresh,
+    completeRegistration,
   };
 };

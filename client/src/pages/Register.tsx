@@ -62,8 +62,18 @@ const Register: React.FC = () => {
     window.grecaptcha.reset();
     
     if (response && response.status === 'success') {
-      // Registration successful, redirect to login
-      navigate('/login');
+      const { pendingId, qrCode, secret, backupCodes } = response.data as any;
+      // Navigate to MFA setup page to complete registration
+      navigate('/mfa-setup', {
+        state: {
+          pendingId,
+          qrCode,
+          secret,
+          backupCodes,
+          username,
+          email,
+        },
+      });
     }
   };
 
