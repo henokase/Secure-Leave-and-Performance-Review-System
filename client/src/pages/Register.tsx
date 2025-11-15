@@ -17,21 +17,38 @@ const Register: React.FC = () => {
   const navigate = useNavigate();
   const recaptchaRef = useRef(null);
 
-  // Check if reCAPTCHA is loaded
+  // Ensure reCAPTCHA widget is rendered whenever this page is shown
   useEffect(() => {
-    const checkRecaptcha = () => {
+    const renderRecaptcha = () => {
+      if (!recaptchaRef.current) return;
       if (typeof window.grecaptcha === 'undefined') {
         console.warn('reCAPTCHA not loaded. Make sure the script is included in index.html');
+        return;
       }
+
+      // Avoid double-rendering into the same container
+      if ((recaptchaRef.current as any).hasChildNodes()) {
+        return;
+      }
+
+      window.grecaptcha.render(recaptchaRef.current, {
+        sitekey: '6LfGrAwsAAAAAM_xYwdRTyGvyCMlaC2xK7DtHbGB',
+      });
     };
-    
-    // Check immediately
-    checkRecaptcha();
-    
-    // Check again after a delay to allow for script loading
-    const timer = setTimeout(checkRecaptcha, 1000);
-    
-    return () => clearTimeout(timer);
+
+    // Try immediately, then fall back to polling if the script is still loading
+    if (typeof window.grecaptcha !== 'undefined' && window.grecaptcha.render) {
+      renderRecaptcha();
+    } else {
+      const timer = setInterval(() => {
+        if (typeof window.grecaptcha !== 'undefined' && window.grecaptcha.render) {
+          renderRecaptcha();
+          clearInterval(timer);
+        }
+      }, 500);
+
+      return () => clearInterval(timer);
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
