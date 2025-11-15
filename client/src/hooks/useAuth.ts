@@ -39,6 +39,7 @@ export const useAuth = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [completeRegistration, setCompleteRegistration] = useState<RegisterResponseData | null>(null);
+  const [isAuthInitialized, setIsAuthInitialized] = useState<boolean>(false);
 
   // Register a new user (returns pendingId + MFA setup info)
   const register = async (params: RegisterParams): Promise<ApiResponse<RegisterResponseData> | null> => {
@@ -177,6 +178,8 @@ export const useAuth = () => {
         setUser(null);
         setIsAuthenticated(false);
       }
+
+      setIsAuthInitialized(true);
     };
 
     void initializeAuth();
@@ -193,5 +196,6 @@ export const useAuth = () => {
     logout,
     refresh,
     completeRegistration,
+    isAuthInitialized,
   };
 };

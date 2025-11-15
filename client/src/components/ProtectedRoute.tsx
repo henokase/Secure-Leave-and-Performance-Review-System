@@ -7,7 +7,12 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { isAuthenticated } = useAuthContext();
+  const { isAuthenticated, isAuthInitialized, isLoading } = useAuthContext();
+
+  // While auth status is being determined (initial token/refresh check), avoid redirecting
+  if (!isAuthInitialized || isLoading) {
+    return <div>Loading...</div>;
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
