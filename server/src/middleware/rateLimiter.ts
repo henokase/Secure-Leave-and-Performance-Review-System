@@ -3,8 +3,9 @@ import { getClientIp } from '../utils/getClientIp';
 
 // Rate limiter for authentication endpoints
 export const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // limit each IP to 5 requests per windowMs
+  windowMs: 30 * 60 * 1000, // 30 minutes
+  max: 100, // limit each IP to 100 auth requests per windowMs (account lockout still handles brute-force)
+
   message: {
     status: 'error',
     message: 'Too many authentication attempts, please try again later'

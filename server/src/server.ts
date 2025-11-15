@@ -61,7 +61,7 @@ app.use((req, res, next) => {
 });
 
 // Apply rate limiting to authentication routes
-// app.use('/api/auth/', authRateLimiter);
+app.use('/api/auth/', authRateLimiter);
 
 // Basic health check endpoint
 app.get('/health', (req, res) => {
