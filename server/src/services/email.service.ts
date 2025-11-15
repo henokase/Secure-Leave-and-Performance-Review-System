@@ -1,148 +1,220 @@
-import nodemailer from 'nodemailer';
-import { google } from 'googleapis';
+import nodemailer, { Transporter, SentMessageInfo } from 'nodemailer';
+import { defaultEmailConfig, EmailConfig } from '../config/email.config';
 
-// Gmail API setup (if using Gmail OAuth2)
-const { OAuth2 } = google.auth;
-const oauth2Client = new OAuth2(
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
-  process.env.GOOGLE_REDIRECT_URI
-);
+export class EmailService {
+  private transporter: Transporter;
+  private config: EmailConfig;
 
-// Create a transporter object
-export const createTransporter = async () => {
-  // If using Gmail OAuth2
-  if (process.env.EMAIL_SERVICE === 'gmail' && process.env.GOOGLE_REFRESH_TOKEN) {
-    oauth2Client.setCredentials({
-      refresh_token: process.env.GOOGLE_REFRESH_TOKEN
-    });
-
-    const accessToken = await oauth2Client.getAccessToken();
-
-    return nodemailer.createTransporter({
-      service: 'gmail',
+  constructor() {
+    this.config = defaultEmailConfig;
+    this.transporter = nodemailer.createTransport({
+      host: this.config.host,
+      port: this.config.port,
+      secure: this.config.secure,
       auth: {
-        type: 'OAuth2',
-        user: process.env.EMAIL_USER,
-        clientId: process.env.GOOGLE_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
-        accessToken: accessToken.token
+        user: this.config.auth.user,
+        pass: this.config.auth.pass
       }
     });
   }
 
-  // Default SMTP transporter
-  return nodemailer.createTransporter({
-    host: process.env.SMTP_HOST || 'smtp.ethereal.email',
-    port: parseInt(process.env.SMTP_PORT || '587'),
-    secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports
-    auth: {
-      user: process.env.SMTP_USER || 'your-smtp-user',
-      pass: process.env.SMTP_PASS || 'your-smtp-password'
+  // Verify the email configuration
+  async verifyConnection(): Promise<boolean> {
+    try {
+      await this.transporter.verify();
+      console.log('Email server is ready to send messages');
+      return true;
+    } catch (error) {
+      console.error('Email server connection failed:', error);
+      return false;
     }
-  });
-};
-
-// Send email function
-export const sendEmail = async (to: string, subject: string, html: string, text?: string) => {
-  try {
-    const transporter = await createTransporter();
-    
-    const mailOptions = {
-      from: process.env.EMAIL_FROM || '"Secure Leave System" <no-reply@secureleavesystem.com>',
-      to,
-      subject,
-      text,
-      html
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log('Email sent: %s', info.messageId);
-    return info;
-  } catch (error) {
-    console.error('Error sending email:', error);
-    throw error;
   }
-};
 
-// Send OTP email
-export const sendOTPEmail = async (to: string, otp: string) => {
-  const subject = 'Secure Leave System - Email Verification';
-  const html = `
+  // Send a basic email
+  async sendEmail(
+    to: string | string[],
+    subject: string,
+    text: string,
+    html?: string
+  ): Promise<SentMessageInfo> {
+    try {
+      const info = await this.transporter.sendMail({
+        from: `"${this.config.sender.name}" <${this.config.sender.email}>`,
+        to: Array.isArray(to) ? to.join(', ') : to,
+        subject,
+        text,
+        html
+      });
+
+      console.log('Email sent successfully:', info.messageId);
+      return info;
+    } catch (error) {
+      console.error('Error sending email:', error);
+      throw error;
+    }
+  }
+
+  // Send email verification OTP
+  async sendEmailVerificationOTP(
+    to: string,
+    username: string,
+    otp: string
+  ): Promise<SentMessageInfo> {
+    const subject = 'Secure Leave System - Email Verification';
+    const text = `Hello ${username},
+
+Your verification code is: ${otp}
+
+This code will expire in 10 minutes.
+
+If you didn't request this code, please ignore this email.
+
+Best regards,
+Secure Leave System Team`;
+
+    const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Email Verification</h2>
-      <p>Hello,</p>
-      <p>Thank you for registering with Secure Leave and Performance Review System.</p>
+      <h2 style="color: #333;">Secure Leave System</h2>
+      <h3>Email Verification</h3>
+      <p>Hello <strong>${username}</strong>,</p>
       <p>Your verification code is:</p>
-      <div style="background-color: #f5f5f5; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; letter-spacing: 5px;">
+      <div style="background-color: #f5f5f5; padding: 15px; text-align: center; font-size: 24px; letter-spacing: 5px; font-weight: bold; color: #333;">
         ${otp}
       </div>
-      <p>This code will expire in 10 minutes.</p>
-      <p>If you didn't request this verification, please ignore this email.</p>
-      <hr>
-      <p style="font-size: 12px; color: #999;">
-        This is an automated message from Secure Leave and Performance Review System.
+      <p><small>This code will expire in 10 minutes.</small></p>
+      <p>If you didn't request this code, please ignore this email.</p>
+      <hr style="margin: 20px 0;">
+      <p style="font-size: 12px; color: #666;">
+        Best regards,<br>
+        Secure Leave System Team
       </p>
-    </div>
-  `;
+    </div>`;
 
-  return await sendEmail(to, subject, html);
-};
+    return this.sendEmail(to, subject, text, html);
+  }
 
-// Send MFA setup email
-export const sendMFASetupEmail = async (to: string, qrCode: string) => {
-  const subject = 'Secure Leave System - Enable Two-Factor Authentication';
-  const html = `
+  // Send password reset email
+  async sendPasswordResetEmail(
+    to: string,
+    username: string,
+    resetToken: string
+  ): Promise<SentMessageInfo> {
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
+    
+    const subject = 'Secure Leave System - Password Reset';
+    const text = `Hello ${username},
+
+You have requested to reset your password. Click the link below to reset your password:
+
+${resetUrl}
+
+This link will expire in 1 hour.
+
+If you didn't request a password reset, please ignore this email.
+
+Best regards,
+Secure Leave System Team`;
+
+    const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Enable Two-Factor Authentication</h2>
-      <p>Hello,</p>
-      <p>To enhance the security of your account, please scan the QR code below with your authenticator app (Google Authenticator, Authy, etc.):</p>
-      <div style="text-align: center; margin: 20px 0;">
-        <img src="${qrCode}" alt="QR Code for 2FA Setup" style="max-width: 200px;">
-      </div>
-      <p>If you can't scan the QR code, you can manually enter this secret key in your authenticator app:</p>
-      <div style="background-color: #f5f5f5; padding: 15px; text-align: center; font-family: monospace;">
-        SECRET_KEY_PLACEHOLDER
-      </div>
-      <p>After scanning the QR code, enter the 6-digit code from your authenticator app to complete the setup.</p>
-      <hr>
-      <p style="font-size: 12px; color: #999;">
-        This is an automated message from Secure Leave and Performance Review System.
-      </p>
-    </div>
-  `;
-
-  return await sendEmail(to, subject, html);
-};
-
-// Send password reset email
-export const sendPasswordResetEmail = async (to: string, resetToken: string) => {
-  const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${resetToken}`;
-  const subject = 'Secure Leave System - Password Reset';
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Password Reset Request</h2>
-      <p>Hello,</p>
+      <h2 style="color: #333;">Secure Leave System</h2>
+      <h3>Password Reset</h3>
+      <p>Hello <strong>${username}</strong>,</p>
       <p>You have requested to reset your password. Click the button below to reset your password:</p>
       <div style="text-align: center; margin: 30px 0;">
         <a href="${resetUrl}" 
-           style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; display: inline-block;">
+           style="background-color: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 5px; display: inline-block;">
           Reset Password
         </a>
       </div>
-      <p>If you can't click the button, copy and paste this link in your browser:</p>
-      <div style="background-color: #f5f5f5; padding: 15px; word-break: break-all;">
-        ${resetUrl}
-      </div>
-      <p>This link will expire in 1 hour.</p>
+      <p><small>This link will expire in 1 hour.</small></p>
       <p>If you didn't request a password reset, please ignore this email.</p>
-      <hr>
-      <p style="font-size: 12px; color: #999;">
-        This is an automated message from Secure Leave and Performance Review System.
+      <hr style="margin: 20px 0;">
+      <p style="font-size: 12px; color: #666;">
+        Best regards,<br>
+        Secure Leave System Team
       </p>
-    </div>
-  `;
+    </div>`;
 
-  return await sendEmail(to, subject, html);
-};
+    return this.sendEmail(to, subject, text, html);
+  }
+
+  // Send MFA setup information
+  async sendMFASetupInfo(
+    to: string,
+    username: string,
+    qrCodeDataUrl: string
+  ): Promise<SentMessageInfo> {
+    const subject = 'Secure Leave System - Multi-Factor Authentication Setup';
+    const text = `Hello ${username},
+
+You have enabled Multi-Factor Authentication (MFA) on your account.
+
+To complete the setup, please scan the QR code with your authenticator app (Google Authenticator, Authy, etc.).
+
+If you have any issues, please contact our support team.
+
+Best regards,
+Secure Leave System Team`;
+
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #333;">Secure Leave System</h2>
+      <h3>Multi-Factor Authentication Setup</h3>
+      <p>Hello <strong>${username}</strong>,</p>
+      <p>You have enabled Multi-Factor Authentication (MFA) on your account.</p>
+      <p>To complete the setup, please scan the QR code below with your authenticator app (Google Authenticator, Authy, etc.):</p>
+      <div style="text-align: center; margin: 20px 0;">
+        <img src="${qrCodeDataUrl}" alt="MFA QR Code" style="max-width: 200px;">
+      </div>
+      <p>If you have any issues, please contact our support team.</p>
+      <hr style="margin: 20px 0;">
+      <p style="font-size: 12px; color: #666;">
+        Best regards,<br>
+        Secure Leave System Team
+      </p>
+    </div>`;
+
+    return this.sendEmail(to, subject, text, html);
+  }
+
+  // Send notification email
+  async sendNotification(
+    to: string,
+    username: string,
+    notificationType: string,
+    message: string,
+    details?: Record<string, any>
+  ): Promise<SentMessageInfo> {
+    const subject = `Secure Leave System - ${notificationType}`;
+    const text = `Hello ${username},
+
+${message}
+
+${details ? JSON.stringify(details, null, 2) : ''}
+
+Best regards,
+Secure Leave System Team`;
+
+    const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #333;">Secure Leave System</h2>
+      <h3>${notificationType}</h3>
+      <p>Hello <strong>${username}</strong>,</p>
+      <p>${message}</p>
+      ${details ? `
+        <div style="background-color: #f8f9fa; padding: 15px; border-left: 4px solid #007bff; margin: 20px 0;">
+          <h4>Details:</h4>
+          <pre style="white-space: pre-wrap;">${JSON.stringify(details, null, 2)}</pre>
+        </div>
+      ` : ''}
+      <hr style="margin: 20px 0;">
+      <p style="font-size: 12px; color: #666;">
+        Best regards,<br>
+        Secure Leave System Team
+      </p>
+    </div>`;
+
+    return this.sendEmail(to, subject, text, html);
+  }
+}

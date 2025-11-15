@@ -7,9 +7,10 @@ import QRCode from 'qrcode';
 import { UserService } from './user.service';
 import { User } from '../generated/prisma/client';
 import prisma from './database.service';
-import { sendOTPEmail, sendMFASetupEmail } from './email.service';
+import { EmailService } from './email.service';
 
 const userService = new UserService();
+const emailService = new EmailService();
 
 // Initialize authenticator with custom settings
 authenticator.options = { digits: 6, period: 30 };
@@ -39,7 +40,7 @@ export class AuthService {
         }
       );
 
-      return response.data.success && response.data.score >= 0.5;
+      return (response.data as any).success && (response.data as any).score >= 0.5;
     } catch (error) {
       console.error('reCAPTCHA validation error:', error);
       return false;
@@ -148,12 +149,12 @@ export class AuthService {
         mfaSecret: emailOTP, // Store email OTP temporarily
       });
 
-      // Send OTP email
+      // Send email verification OTP
       try {
-        await sendOTPEmail(user.email, emailOTP);
+        await emailService.sendEmailVerificationOTP(user.email, user.username, emailOTP);
       } catch (emailError) {
-        console.error('Failed to send OTP email:', emailError);
-        // Don't fail registration if email fails, just log it
+        console.error('Failed to send verification email:', emailError);
+        // Don't fail registration if email sending fails, just log it
       }
 
       return user;
@@ -325,12 +326,12 @@ export class AuthService {
         data: { mfaSecret: secret }
       });
 
-      // Send MFA setup email
+      // Send MFA setup information via email
       try {
-        await sendMFASetupEmail(user.email, qrCode);
+        await emailService.sendMFASetupInfo(user.email, user.username, qrCode);
       } catch (emailError) {
         console.error('Failed to send MFA setup email:', emailError);
-        // Don't fail MFA setup if email fails, just log it
+        // Don't fail MFA enable if email sending fails, just log it
       }
 
       return { secret, qrCode };
