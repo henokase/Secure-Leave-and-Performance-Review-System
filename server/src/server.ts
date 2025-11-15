@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
 import authRoutes from './routes/auth.routes';
+import leaveRoutes from './routes/leave.routes';
+import reviewRoutes from './routes/review.routes';
 import { authRateLimiter } from './middleware/rateLimiter';
 
 // Load environment variables
@@ -33,6 +35,8 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/leave', leaveRoutes);
+app.use('/api/review', reviewRoutes);
 
 // Error handling middleware
 app.use((err: any, req: any, res: any, next: any) => {
