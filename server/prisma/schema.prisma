@@ -58,6 +58,16 @@ model PerformanceReview {
   reviewer    User     @relation("Reviewer", fields: [reviewerId], references: [id])
 }
 
+model Backup {
+  id        String   @id
+  fileName  String
+  filePath  String
+  size      Int
+  status    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 enum Role { 
   EMPLOYEE 
   MANAGER 

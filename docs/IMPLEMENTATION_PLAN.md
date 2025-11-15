@@ -116,6 +116,8 @@ This document outlines a comprehensive implementation plan for the Secure Leave 
 
 ### Phase 5: Admin Panel and Backup System (Week 3)
 
+> **Detailed Implementation Plan**: See [PHASE_5_IMPLEMENTATION.md](PHASE_5_IMPLEMENTATION.md) for complete technical details.
+
 #### 5.1 Admin Panel
 - [ ] Implement user management interface
 - [ ] Create role assignment functionality
