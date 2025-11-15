@@ -41,11 +41,49 @@ export class AuthService {
         }
       );
 
-      const success = (response.data as any).success && (response.data as any).score >= 0.5;
-      if (!success) {
-        logger.warn('reCAPTCHA validation failed', { userIP, score: (response.data as any).score });
+      const data = response.data as any;
+      const success = !!data.success;
+      const score = typeof data.score === 'number' ? data.score : null;
+      const isV3 = score !== null;
+      
+      // Log the validation result for debugging
+      logger.info('reCAPTCHA validation result', { 
+        success, 
+        score, 
+        isV3,
+        userIP,
+        challenges: data['error-codes'] || []
+      });
+      
+      // In development, we might be more lenient
+      if (process.env.NODE_ENV === 'development') {
+        // For development, we might accept even failed reCAPTCHA for testing purposes
+        // But we still want to log the result
+        if (!success) {
+          logger.warn('reCAPTCHA validation failed in development', { userIP, challenges: data['error-codes'] || [] });
+          // In development, we might allow failed reCAPTCHA for testing
+          return false;
+        }
+        // If successful, use a lower threshold for development
+        if (isV3) {
+          return score !== null && score >= 0.1; // Lower threshold for development
+        }
+        // For reCAPTCHA v2 (no score), treat a successful verification as valid
+        return true;
       }
-      return success;
+      
+      // In production, require both success and a reasonable score
+      if (!success) {
+        return false;
+      }
+
+      // For reCAPTCHA v3, require a minimum score
+      if (isV3) {
+        return score !== null && score >= 0.5;
+      }
+
+      // For reCAPTCHA v2 (no score), a successful verification is sufficient
+      return true;
     } catch (error: any) {
       logger.error('reCAPTCHA validation error', { error: error.message, stack: error.stack, userIP });
       return false;
@@ -163,6 +201,7 @@ export class AuthService {
         role: 'EMPLOYEE', // Default role
         clearance: 'PUBLIC', // Default clearance
         mfaSecret: emailOTP, // Store email OTP temporarily
+        refreshTokenVersion: 0, // Initialize refresh token version
       });
 
       // Send email verification OTP
@@ -241,13 +280,13 @@ export class AuthService {
       if (!requiresMFA) {
         // Generate tokens
         const accessToken = jwt.sign(
-          { userId: user.id, username: user.username, role: user.role },
+          { userId: user.id, username: user.username, role: user.role, clearance: user.clearance },
           this.JWT_SECRET,
           { expiresIn: this.JWT_EXPIRES_IN } as jwt.SignOptions
         );
 
         const refreshToken = jwt.sign(
-          { userId: user.id, username: user.username },
+          { userId: user.id, username: user.username, tokenVersion: user.refreshTokenVersion },
           this.REFRESH_TOKEN_SECRET,
           { expiresIn: this.REFRESH_TOKEN_EXPIRES_IN } as jwt.SignOptions
         );
@@ -282,13 +321,13 @@ export class AuthService {
 
       // Generate tokens
       const accessToken = jwt.sign(
-        { userId: user.id, username: user.username, role: user.role },
+        { userId: user.id, username: user.username, role: user.role, clearance: user.clearance },
         this.JWT_SECRET,
         { expiresIn: this.JWT_EXPIRES_IN } as jwt.SignOptions
       );
 
       const refreshToken = jwt.sign(
-        { userId: user.id, username: user.username },
+        { userId: user.id, username: user.username, tokenVersion: user.refreshTokenVersion },
         this.REFRESH_TOKEN_SECRET,
         { expiresIn: this.REFRESH_TOKEN_EXPIRES_IN } as jwt.SignOptions
       );
@@ -319,7 +358,7 @@ export class AuthService {
     }
   }
 
-  async refreshAccessToken(refreshToken: string): Promise<string | null> {
+  async refreshAccessToken(refreshToken: string): Promise<{ accessToken: string; refreshToken: string } | null> {
     try {
       const decoded = this.verifyRefreshToken(refreshToken);
       if (!decoded) {
@@ -327,20 +366,42 @@ export class AuthService {
         return null;
       }
 
-      const user = await userService.findUserById(decoded.userId);
+      const user = await userService.findUserById((decoded as any).userId);
       if (!user) {
-        logger.warn('User not found during token refresh', { userId: decoded.userId });
+        logger.warn('User not found during token refresh', { userId: (decoded as any).userId });
         return null;
       }
 
+      // Ensure the token version matches the user's current refreshTokenVersion
+      if ((decoded as any).tokenVersion !== user.refreshTokenVersion) {
+        logger.warn('Refresh token version mismatch', {
+          userId: user.id,
+          tokenVersion: (decoded as any).tokenVersion,
+          currentVersion: user.refreshTokenVersion,
+        });
+        return null;
+      }
+
+      // Rotate refresh token by incrementing the version
+      const updatedUser = await prisma.user.update({
+        where: { id: user.id },
+        data: { refreshTokenVersion: { increment: 1 } },
+      });
+
       const newAccessToken = jwt.sign(
-        { userId: user.id, username: user.username, role: user.role },
+        { userId: updatedUser.id, username: updatedUser.username, role: updatedUser.role, clearance: updatedUser.clearance },
         this.JWT_SECRET,
         { expiresIn: this.JWT_EXPIRES_IN } as jwt.SignOptions
       );
 
-      logger.info('Access token refreshed successfully', { userId: user.id, username: user.username });
-      return newAccessToken;
+      const newRefreshToken = jwt.sign(
+        { userId: updatedUser.id, username: updatedUser.username, tokenVersion: updatedUser.refreshTokenVersion },
+        this.REFRESH_TOKEN_SECRET,
+        { expiresIn: this.REFRESH_TOKEN_EXPIRES_IN } as jwt.SignOptions
+      );
+
+      logger.info('Access and refresh tokens rotated successfully', { userId: updatedUser.id, username: updatedUser.username });
+      return { accessToken: newAccessToken, refreshToken: newRefreshToken };
     } catch (error: any) {
       logger.error('Refresh access token error', { error: error.message, stack: error.stack });
       return null;

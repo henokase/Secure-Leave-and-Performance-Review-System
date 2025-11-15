@@ -76,14 +76,18 @@ export function getClientIp(req: Request): string {
     return req.ip;
   }
 
-  // Last resort - return whatever is available
-  return (
+  // For localhost/development, return a valid IP address
+  // reCAPTCHA requires a valid IP address, not "::1"
+  const ip = (
     (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
     req.connection?.remoteAddress ||
     req.socket?.remoteAddress ||
     req.ip ||
-    'unknown'
+    '127.0.0.1'
   );
+  
+  // Convert "::1" to "127.0.0.1" for reCAPTCHA compatibility
+  return ip === '::1' ? '127.0.0.1' : ip;
 }
 
 /**
@@ -101,7 +105,7 @@ function isPrivateIp(ip: string): boolean {
   // IPv4 private ranges
   const parts = ipv4.split('.').map(Number);
   
-  if (parts.length !== 4) return true; // Invalid IPv4
+  if (parts.length !== 4) return true;
   
   // 10.x.x.x
   if (parts[0] === 10) return true;
@@ -112,8 +116,8 @@ function isPrivateIp(ip: string): boolean {
   // 192.168.x.x
   if (parts[0] === 192 && parts[1] === 168) return true;
   
-  // 127.x.x.x (localhost)
-  if (parts[0] === 127) return true;
+  // 127.x.x.x (localhost) - but we'll allow 127.0.0.1 for reCAPTCHA
+  if (parts[0] === 127 && ipv4 !== '127.0.0.1') return true;
   
   // 0.x.x.x
   if (parts[0] === 0) return true;

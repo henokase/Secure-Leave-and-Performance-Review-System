@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import { getClientIp } from '../utils/getClientIp';
 
 // Rate limiter for authentication endpoints
 export const authRateLimiter = rateLimit({
@@ -10,6 +11,7 @@ export const authRateLimiter = rateLimit({
   },
   standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
   legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  keyGenerator: (req) => getClientIp(req) || 'unknown', // Use custom IP getter
 });
 
 // Rate limiter for general API endpoints
@@ -22,4 +24,5 @@ export const apiRateLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => getClientIp(req) || 'unknown', // Use custom IP getter
 });

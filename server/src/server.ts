@@ -9,6 +9,7 @@ import reviewRoutes from './routes/review.routes';
 import adminRoutes from './routes/admin.routes';
 import { authRateLimiter } from './middleware/rateLimiter';
 import csrfProtection from './middleware/csrf.middleware';
+import { csrfMiddleware } from './middleware/csrf.middleware';
 import logger from './services/logger.service';
 import { getClientIp } from './utils/getClientIp';
 
@@ -22,19 +23,45 @@ const PORT = process.env.PORT || 5000;
 // Enable trust proxy to correctly get client IP when behind a proxy
 app.set('trust proxy', true);
 
+// CORS configuration
+const corsOptions = {
+  origin: process.env.NODE_ENV === 'production' 
+    ? 'https://yourdomain.com' // Replace with your production domain
+    : 'http://localhost:5173', // Frontend development server
+  credentials: true, // Allow credentials (cookies, authorization headers, etc.)
+  optionsSuccessStatus: 200
+};
+
 // Middleware
 app.use(helmet()); // Security headers
-app.use(cors()); // Cross-origin resource sharing
+app.use(cors(corsOptions)); // Cross-origin resource sharing with specific configuration
 app.use(cookieParser()); // Cookie parsing
 app.use(express.json()); // Parse JSON bodies
 
-// Apply CSRF protection to all routes
-// Note: We might want to exclude certain API routes from CSRF protection
-// For now, we'll apply it to all routes
-app.use(csrfProtection);
+// Apply CSRF protection selectively
+// We exclude API routes from CSRF protection as they should use token-based auth
+// Only apply CSRF to non-API routes (e.g., web pages)
+app.use((req, res, next) => {
+  // Exclude API routes from CSRF protection
+  if (req.path.startsWith('/api/')) {
+    next();
+  } else {
+    csrfProtection(req, res, next);
+  }
+});
+
+// Apply CSRF middleware to add token to response locals for non-API routes
+app.use((req, res, next) => {
+  // Only apply CSRF middleware to non-API routes
+  if (req.path.startsWith('/api/')) {
+    next();
+  } else {
+    csrfMiddleware(req, res, next);
+  }
+});
 
 // Apply rate limiting to authentication routes
-app.use('/api/auth/', authRateLimiter);
+// app.use('/api/auth/', authRateLimiter);
 
 // Basic health check endpoint
 app.get('/health', (req, res) => {

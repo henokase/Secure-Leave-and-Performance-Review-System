@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { AuthService } from '../services/auth.service';
 import logger from '../services/logger.service';
+import { getClientIp } from '../utils/getClientIp';
 
 const authService = new AuthService();
 
@@ -8,7 +9,7 @@ export class AuthController {
   async register(req: Request, res: Response): Promise<void> {
     try {
       const { username, email, password, recaptchaResponse } = req.body;
-      const userIP = req.ip || req.connection.remoteAddress || '';
+      const userIP = getClientIp(req);
 
       // Basic validation
       if (!username || !email || !password || !recaptchaResponse) {
@@ -58,13 +59,25 @@ export class AuthController {
 
   async login(req: Request, res: Response): Promise<void> {
     try {
-      const { username, password } = req.body;
+      const { username, password, recaptchaResponse } = req.body;
+      const userIP = getClientIp(req);
 
       // Basic validation
-      if (!username || !password) {
+      if (!username || !password || !recaptchaResponse) {
         res.status(400).json({ 
           status: 'error', 
-          message: 'Username and password are required' 
+          message: 'Username, password, and reCAPTCHA are required' 
+        });
+        return;
+      }
+
+      // Validate reCAPTCHA
+      const isRecaptchaValid = await authService.validateRecaptcha(recaptchaResponse, userIP);
+      if (!isRecaptchaValid) {
+        logger.warn('Login failed - invalid reCAPTCHA', { username, userIP });
+        res.status(400).json({ 
+          status: 'error', 
+          message: 'Invalid reCAPTCHA. Please try again.' 
         });
         return;
       }
@@ -97,11 +110,13 @@ export class AuthController {
         return;
       }
 
-      // Set refresh token as HTTP-only cookie
+      // Set refresh token as HTTP-only cookie with proper CORS settings
       res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        path: '/',
       });
 
       logger.info('User login successful', { userId: user.id, username: user.username });
@@ -156,11 +171,13 @@ export class AuthController {
       // If successful, result contains tokens
       const { accessToken, refreshToken } = result;
 
-      // Set refresh token as HTTP-only cookie
+      // Set refresh token as HTTP-only cookie with proper CORS settings
       res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        path: '/',
       });
 
       logger.info('MFA verification successful', { userId });
@@ -192,9 +209,9 @@ export class AuthController {
         return;
       }
 
-      const newAccessToken = await authService.refreshAccessToken(refreshToken);
+      const tokens = await authService.refreshAccessToken(refreshToken);
 
-      if (!newAccessToken) {
+      if (!tokens) {
         logger.warn('Invalid refresh token attempt');
         res.status(401).json({ 
           status: 'error', 
@@ -203,16 +220,50 @@ export class AuthController {
         return;
       }
 
+      const { accessToken, refreshToken: newRefreshToken } = tokens;
+
+      // Rotate refresh token cookie
+      res.cookie('refreshToken', newRefreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        path: '/',
+      });
+
       logger.info('Token refreshed successfully');
       res.status(200).json({
         status: 'success',
         message: 'Token refreshed successfully',
         data: {
-          accessToken: newAccessToken,
+          accessToken,
         },
       });
     } catch (error: any) {
       logger.error('Refresh token error', { error: error.message, stack: error.stack });
+      res.status(500).json({ 
+        status: 'error', 
+        message: 'Internal server error' 
+      });
+    }
+  }
+
+  async logout(req: Request, res: Response): Promise<void> {
+    try {
+      res.clearCookie('refreshToken', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+        path: '/',
+      });
+
+      logger.info('User logged out and refresh token cookie cleared');
+      res.status(200).json({
+        status: 'success',
+        message: 'Logged out successfully',
+      });
+    } catch (error: any) {
+      logger.error('Logout error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 

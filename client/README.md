@@ -1,73 +1,74 @@
-# React + TypeScript + Vite
+# Secure Leave and Performance Review System - Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This is the frontend application for the Secure Leave and Performance Review System, built with React, TypeScript, and Tailwind CSS.
 
-Currently, two official plugins are available:
+## Project Structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```
+src/
+├── components/     # Reusable UI components
+├── contexts/       # React contexts for state management
+├── hooks/          # Custom React hooks
+├── pages/          # Page components
+├── services/       # API services and business logic
+├── utils/          # Utility functions
+├── App.tsx         # Main application component
+├── main.tsx        # Application entry point
+└── index.css       # Global styles
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Authentication Flow
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+The application implements a complete authentication flow:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. **Registration**: Users can create an account with username, email, and password
+2. **Login**: Users can authenticate with their credentials
+3. **Token Management**: JWT tokens are used for authentication
+4. **Protected Routes**: Certain pages require authentication
+5. **Logout**: Users can securely logout
+
+## API Integration
+
+The frontend communicates with the backend API through a dedicated service layer:
+
+- **API Service**: Handles HTTP requests and common headers
+- **Auth Service**: Manages authentication-related API calls
+- **React Hooks**: Custom hooks for easy API integration in components
+- **Context Provider**: Shares authentication state across the application
+
+## Key Features
+
+- **Responsive Design**: Works on desktop and mobile devices
+- **Type Safety**: Full TypeScript support for better developer experience
+- **Error Handling**: Comprehensive error handling and user feedback
+- **Loading States**: Visual feedback during API requests
+- **Security**: Proper token management and protected routes
+
+## Development
+
+To run the application locally:
+
+```bash
+npm install
+npm run dev
 ```
+
+The application will be available at `http://localhost:5173` by default.
+
+## Backend API
+
+The frontend connects to the backend API running on `http://localhost:5000/api`.
+
+Key endpoints:
+- `POST /auth/register` - User registration
+- `POST /auth/login` - User authentication
+- `POST /auth/mfa/verify` - MFA token verification
+- `POST /auth/refresh` - Token refresh
+
+## Security Features
+
+- JWT-based authentication
+- Protected routes for authenticated users only
+- Secure token storage and management
+- Role-based access control (RBAC)
+- Multi-factor authentication (MFA) support
