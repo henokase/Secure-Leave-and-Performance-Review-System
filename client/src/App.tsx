@@ -7,21 +7,53 @@ import HomePage from './pages/HomePage';
 import MFASetup from './pages/MFASetup';
 import MFALogin from './pages/MFALogin';
 import ProtectedRoute from './components/ProtectedRoute';
+import PublicRoute from './components/PublicRoute';
 
 function App() {
   return (
     <Layout>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/dashboard" element={
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
-        } />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/mfa-setup" element={<MFASetup />} />
-        <Route path="/mfa-login" element={<MFALogin />} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <PublicRoute>
+              <Login />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicRoute>
+              <Register />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/mfa-setup"
+          element={
+            <PublicRoute>
+              <MFASetup />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/mfa-login"
+          element={
+            <PublicRoute>
+              <MFALogin />
+            </PublicRoute>
+          }
+        />
       </Routes>
     </Layout>
   );
