@@ -24,6 +24,9 @@ model User {
   clearance       Clearance
   mfaSecret       String?
   backupCodes     String[]
+  emailOtp        String?
+  emailOtpExpiresAt DateTime?
+  isEmailVerified Boolean  @default(false)
   isLocked        Boolean  @default(false)
   failedAttempts  Int      @default(0)
   lockUntil       DateTime?
@@ -49,6 +52,9 @@ model PendingUserRegistration {
   createdAt    DateTime @default(now())
   // Optional expiry for pending registrations (e.g. 1 hour)
   expiresAt    DateTime?
+  emailOtp     String?
+  emailOtpExpiresAt DateTime?
+  isEmailVerified Boolean @default(false)
 }
 
 model Leave {

@@ -25,12 +25,9 @@ interface LoginRequest {
   recaptchaResponse: string;
 }
 
-// Register response data: pending registration + MFA setup details
+// Register response data: pending registration ID (MFA setup is loaded after email OTP verification)
 interface RegisterResponseData {
   pendingId: string;
-  qrCode: string;
-  secret: string;
-  backupCodes: string[];
 }
 
 // Login response data
@@ -39,6 +36,26 @@ interface LoginResponseData {
   accessToken?: string;
   requiresMFA: boolean;
   userId?: string;
+}
+
+// Registration email OTP verification request
+interface RegistrationEmailOtpVerifyRequest {
+  pendingId: string;
+  otp: string;
+}
+
+// Registration MFA setup response
+interface RegistrationMFASetupResponse {
+  pendingId: string;
+  qrCode: string;
+  secret: string;
+  backupCodes: string[];
+}
+
+// Login email OTP verification request
+interface LoginEmailOtpVerifyRequest {
+  userId: string;
+  otp: string;
 }
 
 // MFA verification request
@@ -62,6 +79,27 @@ class AuthService {
   constructor() {
     // Register a handler to automatically refresh the access token on 401 responses
     apiService.setUnauthorizedHandler(this.handleUnauthorized.bind(this));
+  }
+
+  // Verify registration email OTP
+  async verifyRegistrationEmailOTP(
+    data: RegistrationEmailOtpVerifyRequest
+  ): Promise<ApiResponse<{ pendingId: string }>> {
+    return apiService.post<{ pendingId: string }>('/auth/register/email-otp-verify', data);
+  }
+
+  // Load MFA setup data for a pending registration after email verification
+  async getRegistrationMFASetup(
+    pendingId: string
+  ): Promise<ApiResponse<RegistrationMFASetupResponse>> {
+    return apiService.post<RegistrationMFASetupResponse>('/auth/register/mfa-setup', { pendingId });
+  }
+
+  // Verify login email OTP
+  async verifyLoginEmailOTP(
+    data: LoginEmailOtpVerifyRequest
+  ): Promise<ApiResponse<{ success: true }>> {
+    return apiService.post<{ success: true }>('/auth/login/email-otp-verify', data);
   }
 
   // Handle 401 responses by attempting to refresh the access token

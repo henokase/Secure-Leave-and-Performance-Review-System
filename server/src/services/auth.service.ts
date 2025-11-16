@@ -124,25 +124,203 @@ export class AuthService {
     return generateOTP();
   }
 
-  // Verify email OTP
-  async verifyEmailOTP(userId: string, otp: string): Promise<boolean> {
+  // Verify email OTP for login flow
+  async verifyLoginEmailOTP(userId: string, otp: string): Promise<{ success: true } | { error: string }> {
     try {
       const user = await prisma.user.findUnique({
-        where: { id: userId }
+        where: { id: userId },
       });
-      
+
       if (!user || !user.mfaSecret) {
         logger.warn('Email OTP verification failed - user not found or MFA not enabled', { userId });
-        return false;
+        return { error: 'Invalid request' };
       }
-      
-      // In a real implementation, we would check the OTP against stored values
-      // For now, we'll just return true to simulate verification
-      logger.info('Email OTP verification successful', { userId });
-      return true;
+
+      if (!user.emailOtp || !user.emailOtpExpiresAt) {
+        logger.warn('Email OTP verification failed - no OTP set for user', { userId });
+        return { error: 'OTP not found. Please request a new code.' };
+      }
+
+      const now = new Date();
+      if (user.emailOtpExpiresAt < now) {
+        logger.warn('Email OTP verification failed - OTP expired', { userId });
+        return { error: 'OTP has expired. Please request a new code.' };
+      }
+
+      if (user.emailOtp !== otp) {
+        logger.warn('Email OTP verification failed - invalid OTP', { userId });
+        return { error: 'Invalid OTP. Please try again.' };
+      }
+
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          emailOtp: null,
+          emailOtpExpiresAt: null,
+          isEmailVerified: true,
+        },
+      });
+
+      logger.info('Email OTP verification successful for login', { userId });
+      return { success: true };
     } catch (error: any) {
-      logger.error('Email OTP verification error', { error: error.message, stack: error.stack, userId });
-      return false;
+      logger.error('Email OTP verification error (login)', { error: error.message, stack: error.stack, userId });
+      return { error: 'Failed to verify OTP. Please try again.' };
+    }
+  }
+
+  // Verify email OTP for registration flow
+  async verifyRegistrationEmailOTP(pendingId: string, otp: string): Promise<{ success: true } | { error: string }> {
+    try {
+      const pending = await prisma.pendingUserRegistration.findUnique({
+        where: { id: pendingId },
+      });
+
+      if (!pending) {
+        logger.warn('Registration email OTP verification failed - pending registration not found', { pendingId });
+        return { error: 'Registration session not found or expired.' };
+      }
+
+      if (!pending.emailOtp || !pending.emailOtpExpiresAt) {
+        logger.warn('Registration email OTP verification failed - no OTP set', { pendingId });
+        return { error: 'OTP not found. Please request a new code.' };
+      }
+
+      const now = new Date();
+      if (pending.emailOtpExpiresAt < now) {
+        logger.warn('Registration email OTP verification failed - OTP expired', { pendingId });
+        return { error: 'OTP has expired. Please register again.' };
+      }
+
+      if (pending.emailOtp !== otp) {
+        logger.warn('Registration email OTP verification failed - invalid OTP', { pendingId });
+        return { error: 'Invalid OTP. Please try again.' };
+      }
+
+      await prisma.pendingUserRegistration.update({
+        where: { id: pendingId },
+        data: {
+          emailOtp: null,
+          emailOtpExpiresAt: null,
+          isEmailVerified: true,
+        },
+      });
+
+      logger.info('Registration email OTP verification successful', { pendingId });
+      return { success: true };
+    } catch (error: any) {
+      logger.error('Registration email OTP verification error', { error: error.message, stack: error.stack, pendingId });
+      return { error: 'Failed to verify OTP. Please try again.' };
+    }
+  }
+
+  // Resend email OTP for registration flow
+  async resendRegistrationEmailOTP(pendingId: string): Promise<{ success: true } | { error: string }> {
+    try {
+      const pending = await prisma.pendingUserRegistration.findUnique({
+        where: { id: pendingId },
+      });
+
+      if (!pending) {
+        logger.warn('Resend registration email OTP failed - pending registration not found', { pendingId });
+        return { error: 'Registration session not found or expired.' };
+      }
+
+      const otp = this.generateEmailOTP();
+      const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      await prisma.pendingUserRegistration.update({
+        where: { id: pendingId },
+        data: {
+          emailOtp: otp,
+          emailOtpExpiresAt: otpExpiresAt,
+          isEmailVerified: false,
+        },
+      });
+
+      try {
+        await emailService.sendEmailVerificationOTP(pending.email, pending.username, otp);
+        logger.info('Registration email OTP resent', { pendingId, username: pending.username, email: pending.email });
+      } catch (emailError: any) {
+        logger.error('Failed to resend registration email OTP', { error: emailError.message, stack: emailError.stack, pendingId });
+        return { error: 'Failed to resend OTP. Please try again.' };
+      }
+
+      return { success: true };
+    } catch (error: any) {
+      logger.error('Resend registration email OTP error', { error: error.message, stack: error.stack, pendingId });
+      return { error: 'Failed to resend OTP. Please try again.' };
+    }
+  }
+
+  // Resend email OTP for login flow
+  async resendLoginEmailOTP(userId: string): Promise<{ success: true } | { error: string }> {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+      });
+
+      if (!user || !user.mfaSecret) {
+        logger.warn('Resend login email OTP failed - user not found or MFA not enabled', { userId });
+        return { error: 'Invalid request' };
+      }
+
+      const otp = this.generateEmailOTP();
+      const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          emailOtp: otp,
+          emailOtpExpiresAt: otpExpiresAt,
+        },
+      });
+
+      try {
+        await emailService.sendEmailVerificationOTP(user.email, user.username, otp);
+        logger.info('Login email OTP resent', { userId, username: user.username, email: user.email });
+      } catch (emailError: any) {
+        logger.error('Failed to resend login email OTP', { error: emailError.message, stack: emailError.stack, userId });
+        return { error: 'Failed to resend OTP. Please try again.' };
+      }
+
+      return { success: true };
+    } catch (error: any) {
+      logger.error('Resend login email OTP error', { error: error.message, stack: error.stack, userId });
+      return { error: 'Failed to resend OTP. Please try again.' };
+    }
+  }
+
+  // Get MFA setup data for a pending registration after email OTP verification
+  async getRegistrationMFASetup(pendingId: string): Promise<{ qrCode: string; secret: string; backupCodes: string[] } | { error: string }> {
+    try {
+      const pending = await prisma.pendingUserRegistration.findUnique({
+        where: { id: pendingId },
+      });
+
+      if (!pending) {
+        logger.warn('Load MFA secret failed - pending registration not found', { pendingId });
+        return { error: 'Registration session not found or expired.' };
+      }
+
+      if (!pending.totpSecret) {
+        logger.warn('Get registration MFA setup failed - no TOTP secret set', { pendingId });
+        return { error: 'MFA secret not found. Please try again.' };
+      }
+
+      const appName = 'SecureLeaveSystem';
+      const otpauth = authenticator.keyuri(pending.username, appName, pending.totpSecret);
+      const qrCode = await QRCode.toDataURL(otpauth);
+
+      logger.info('Registration MFA setup data loaded', { pendingId, username: pending.username });
+      return {
+        qrCode,
+        secret: pending.totpSecret,
+        backupCodes: pending.backupCodes,
+      };
+    } catch (error: any) {
+      logger.error('Get registration MFA setup error', { error: error.message, stack: error.stack, pendingId });
+      return { error: 'Failed to load MFA setup data. Please try again.' };
     }
   }
 
@@ -203,10 +381,7 @@ export class AuthService {
     password: string,
     recaptchaResponse: string,
     userIP: string
-  ): Promise<
-    | { pendingId: string; qrCode: string; secret: string; backupCodes: string[] }
-    | { error: string; details?: string[] }
-  > {
+  ): Promise<{ pendingId: string } | { error: string; details?: string[] }> {
     try {
       // Validate reCAPTCHA
       const isRecaptchaValid = await this.validateRecaptcha(recaptchaResponse, userIP);
@@ -226,11 +401,11 @@ export class AuthService {
       const saltRounds = 10;
       const passwordHash = await bcrypt.hash(password, saltRounds);
 
-      // Generate TOTP secret, QR code, and backup codes for MFA setup
-      const { secret, qrCode } = await this.generateTOTPSetup(username);
+      // Generate TOTP secret and backup codes for MFA setup (QR code will be generated later)
+      const { secret } = await this.generateTOTPSetup(username);
       const backupCodes = this.generateBackupCodes();
 
-      // Create a pending registration entry; final User is created after TOTP verification
+      // Create a pending registration entry; final User is created after email + TOTP verification
       const pending = await prisma.pendingUserRegistration.create({
         data: {
           username,
@@ -244,6 +419,27 @@ export class AuthService {
         },
       });
 
+      // Generate and store email OTP for registration
+      const otp = this.generateEmailOTP();
+      const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      await prisma.pendingUserRegistration.update({
+        where: { id: pending.id },
+        data: {
+          emailOtp: otp,
+          emailOtpExpiresAt: otpExpiresAt,
+          isEmailVerified: false,
+        },
+      });
+
+      try {
+        await emailService.sendEmailVerificationOTP(email, username, otp);
+        logger.info('Registration email OTP sent', { pendingId: pending.id, username, email });
+      } catch (emailError: any) {
+        logger.error('Failed to send registration email OTP', { error: emailError.message, stack: emailError.stack, username, email });
+        // Do not expose internal error details to the client
+      }
+
       logger.info('Pending user registration created', {
         pendingId: pending.id,
         username,
@@ -251,11 +447,9 @@ export class AuthService {
         userIP,
       });
 
+      // Frontend will proceed to email OTP verification using pendingId
       return {
         pendingId: pending.id,
-        qrCode,
-        secret,
-        backupCodes,
       };
     } catch (error: any) {
       logger.error('Registration error', { error: error.message, stack: error.stack, username, email, userIP });
@@ -285,11 +479,10 @@ export class AuthService {
         return { error: 'Registration session not found or expired.' };
       }
 
-      // Optional expiry check
-      if (pending.expiresAt && pending.expiresAt < new Date()) {
-        logger.warn('Complete registration failed - pending registration expired', { pendingId });
-        await prisma.pendingUserRegistration.delete({ where: { id: pendingId } });
-        return { error: 'Registration session has expired. Please register again.' };
+      // Ensure email has been verified via OTP before completing registration
+      if (!pending.isEmailVerified) {
+        logger.warn('Complete registration failed - email not verified', { pendingId });
+        return { error: 'Email must be verified before completing registration.' };
       }
 
       // Verify TOTP token using the stored secret
@@ -397,8 +590,28 @@ export class AuthService {
         return { user, accessToken, refreshToken, requiresMFA };
       }
 
-      // If MFA is enabled, return user info to trigger MFA flow
-      logger.info('User login requires MFA', { userId: user.id, username: user.username });
+      // If MFA is enabled, generate and send an email OTP before MFA TOTP verification
+      const otp = this.generateEmailOTP();
+      const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          emailOtp: otp,
+          emailOtpExpiresAt: otpExpiresAt,
+        },
+      });
+
+      try {
+        await emailService.sendEmailVerificationOTP(user.email, user.username, otp);
+        logger.info('Login email OTP sent', { userId: user.id, username: user.username });
+      } catch (emailError: any) {
+        logger.error('Failed to send login email OTP', { error: emailError.message, stack: emailError.stack, userId: user.id });
+        // Do not fail login entirely if email sending fails; MFA TOTP will still be required
+      }
+
+      // Return user info to trigger email OTP + MFA flow on the frontend
+      logger.info('User login requires email OTP and MFA', { userId: user.id, username: user.username });
       return { user, accessToken: '', refreshToken: '', requiresMFA: true };
     } catch (error: any) {
       logger.error('Login error', { error: error.message, stack: error.stack, username });

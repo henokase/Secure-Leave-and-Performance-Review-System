@@ -32,12 +32,127 @@ export class AuthController {
         return;
       }
 
-      // If successful, result contains pending registration and MFA setup info
-      const { pendingId, qrCode, secret, backupCodes } = result;
+      // If successful, result contains pending registration ID
+      const { pendingId } = result;
 
       res.status(201).json({
         status: 'success',
         message: 'Registration initialized. Please complete MFA setup to activate your account.',
+        data: {
+          pendingId,
+        },
+      });
+    } catch (error: any) {
+      logger.error('Registration error', { error: error.message, stack: error.stack });
+      res.status(500).json({ 
+        status: 'error', 
+        message: 'Internal server error' 
+      });
+    }
+  }
+
+  async verifyRegistrationEmailOTP(req: Request, res: Response): Promise<void> {
+    try {
+      const { pendingId, otp } = req.body;
+
+      if (!pendingId || !otp) {
+        res.status(400).json({
+          status: 'error',
+          message: 'Pending registration ID and OTP are required',
+        });
+        return;
+      }
+
+      const result = await authService.verifyRegistrationEmailOTP(pendingId, otp);
+
+      if ('error' in result) {
+        res.status(400).json({
+          status: 'error',
+          message: result.error,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        status: 'success',
+        message: 'Email verified successfully. You can now complete MFA setup.',
+        data: {
+          pendingId,
+        },
+      });
+    } catch (error: any) {
+      logger.error('Registration email OTP verification error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  async resendRegistrationEmailOTP(req: Request, res: Response): Promise<void> {
+    try {
+      const { pendingId } = req.body;
+
+      if (!pendingId) {
+        res.status(400).json({
+          status: 'error',
+          message: 'Pending registration ID is required',
+        });
+        return;
+      }
+
+      const result = await authService.resendRegistrationEmailOTP(pendingId);
+
+      if ('error' in result) {
+        logger.warn('Resend registration email OTP failed', { pendingId, error: result.error });
+        res.status(400).json({
+          status: 'error',
+          message: result.error,
+        });
+        return;
+      }
+
+      logger.info('Registration email OTP resent successfully', { pendingId });
+      res.status(200).json({
+        status: 'success',
+        message: 'Email OTP resent successfully',
+      });
+    } catch (error: any) {
+      logger.error('Resend registration email OTP error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  async getRegistrationMFASetup(req: Request, res: Response): Promise<void> {
+    try {
+      const { pendingId } = req.body;
+
+      if (!pendingId) {
+        res.status(400).json({
+          status: 'error',
+          message: 'Pending registration ID is required',
+        });
+        return;
+      }
+
+      const result = await authService.getRegistrationMFASetup(pendingId);
+
+      if ('error' in result) {
+        res.status(400).json({
+          status: 'error',
+          message: result.error,
+        });
+        return;
+      }
+
+      const { qrCode, secret, backupCodes } = result;
+
+      res.status(200).json({
+        status: 'success',
+        message: 'MFA setup data loaded successfully',
         data: {
           pendingId,
           qrCode,
@@ -46,10 +161,10 @@ export class AuthController {
         },
       });
     } catch (error: any) {
-      logger.error('Registration error', { error: error.message, stack: error.stack });
-      res.status(500).json({ 
-        status: 'error', 
-        message: 'Internal server error' 
+      logger.error('Get registration MFA setup error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
       });
     }
   }
@@ -126,10 +241,10 @@ export class AuthController {
         return;
       }
 
-      // If successful, result contains user and tokens
+      // If successful, result contains user and tokens or MFA requirement
       const { user, accessToken, refreshToken, requiresMFA } = result;
 
-      // If MFA is required, don't send tokens yet
+      // If MFA is required, don't send tokens yet; frontend will handle email OTP + MFA
       if (requiresMFA) {
         res.status(200).json({
           status: 'success',
@@ -171,6 +286,80 @@ export class AuthController {
       res.status(500).json({ 
         status: 'error', 
         message: error.message || 'Internal server error' 
+      });
+    }
+  }
+
+  async verifyLoginEmailOTP(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, otp } = req.body;
+
+      if (!userId || !otp) {
+        res.status(400).json({
+          status: 'error',
+          message: 'User ID and OTP are required',
+        });
+        return;
+      }
+
+      const result = await authService.verifyLoginEmailOTP(userId, otp);
+
+      if ('error' in result) {
+        logger.warn('Login email OTP verification failed', { userId, error: result.error });
+        res.status(400).json({
+          status: 'error',
+          message: result.error,
+        });
+        return;
+      }
+
+      logger.info('Login email OTP verification successful', { userId });
+      res.status(200).json({
+        status: 'success',
+        message: 'Email verified successfully. You can now complete MFA verification.',
+      });
+    } catch (error: any) {
+      logger.error('Login email OTP verification error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
+      });
+    }
+  }
+
+  async resendLoginEmailOTP(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = req.body;
+
+      if (!userId) {
+        res.status(400).json({
+          status: 'error',
+          message: 'User ID is required',
+        });
+        return;
+      }
+
+      const result = await authService.resendLoginEmailOTP(userId);
+
+      if ('error' in result) {
+        logger.warn('Resend login email OTP failed', { userId, error: result.error });
+        res.status(400).json({
+          status: 'error',
+          message: result.error,
+        });
+        return;
+      }
+
+      logger.info('Login email OTP resent successfully', { userId });
+      res.status(200).json({
+        status: 'success',
+        message: 'Email OTP resent successfully',
+      });
+    } catch (error: any) {
+      logger.error('Resend login email OTP error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
       });
     }
   }
