@@ -43,21 +43,21 @@ const MFALogin: React.FC = () => {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 md:p-8 shadow-xl shadow-slate-950/60 backdrop-blur">
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-lg">
       <div className="mb-6 text-center space-y-1">
-        <h1 className="text-2xl font-semibold text-slate-50">Multi-factor authentication</h1>
-        <p className="text-xs text-slate-400">Step 2 of 2 · Verify with your authenticator app or a backup code.</p>
+        <h1 className="text-2xl font-semibold text-slate-900">Multi-factor authentication</h1>
+        <p className="text-xs text-slate-500">Step 2 of 2 · Verify with your authenticator app or a backup code.</p>
       </div>
 
       {(error || localError) && (
-        <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {error || localError}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="code" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="code" className="block text-sm font-medium text-slate-700">
             Code from authenticator app
           </label>
           <input
@@ -65,13 +65,13 @@ const MFALogin: React.FC = () => {
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="Enter 6-digit code"
           />
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="backupCode" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="backupCode" className="block text-sm font-medium text-slate-700">
             Or use a backup code
           </label>
           <input
@@ -79,10 +79,10 @@ const MFALogin: React.FC = () => {
             type="text"
             value={backupCode}
             onChange={(e) => setBackupCode(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="Enter a backup code (optional)"
           />
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Backup codes can each be used once if you lose access to your authenticator app.
           </p>
         </div>
@@ -90,7 +90,7 @@ const MFALogin: React.FC = () => {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-60"
+          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 disabled:opacity-60"
         >
           {isLoading ? 'Verifying…' : 'Verify and login'}
         </button>

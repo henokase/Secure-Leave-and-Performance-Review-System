@@ -5,39 +5,39 @@ const Dashboard: React.FC = () => {
   const { user } = useAuthContext();
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold mb-6">Dashboard</h1>
-      
+    <div className="space-y-6">
+      <h1 className="text-2xl md:text-3xl font-semibold text-slate-900 mb-2">Dashboard</h1>
+
       {user && (
-        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
-          <h2 className="text-xl font-semibold mb-2">Welcome, {user.username}!</h2>
-          <p className="text-gray-600">Role: {user.role} | Clearance: {user.clearance}</p>
+        <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3">
+          <h2 className="text-sm font-semibold text-blue-900 mb-1">Welcome, {user.username}!</h2>
+          <p className="text-xs text-blue-800">Role: {user.role} | Clearance: {user.clearance}</p>
         </div>
       )}
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-2">Pending Leave Requests</h2>
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900 mb-1">Pending leave requests</h2>
           <p className="text-3xl font-bold text-blue-600">5</p>
         </div>
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-2">Performance Reviews Due</h2>
-          <p className="text-3xl font-bold text-green-600">3</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900 mb-1">Performance reviews due</h2>
+          <p className="text-3xl font-bold text-emerald-600">3</p>
         </div>
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-2">Team Members</h2>
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900 mb-1">Team members</h2>
           <p className="text-3xl font-bold text-purple-600">12</p>
         </div>
       </div>
-      
-      <div className="mt-8">
-        <h2 className="text-2xl font-bold mb-4">Quick Actions</h2>
+
+      <div className="pt-4">
+        <h2 className="text-lg font-semibold text-slate-900 mb-3">Quick actions</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <button className="bg-blue-600 text-white py-3 px-4 rounded-md hover:bg-blue-700 transition duration-300">
-            Submit Leave Request
+          <button className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50">
+            Submit leave request
           </button>
-          <button className="bg-green-600 text-white py-3 px-4 rounded-md hover:bg-green-700 transition duration-300">
-            View Performance Reviews
+          <button className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50">
+            View performance reviews
           </button>
         </div>
       </div>

@@ -109,21 +109,21 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 md:p-8 shadow-xl shadow-slate-950/60 backdrop-blur">
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-lg">
       <div className="mb-6 text-center space-y-1">
-        <h1 className="text-2xl font-semibold text-slate-50">Create your account</h1>
-        <p className="text-xs text-slate-400">Step 1 of 2 · Account details</p>
+        <h1 className="text-2xl font-semibold text-slate-900">Create your account</h1>
+        <p className="text-xs text-slate-500">Set up secure access for leave and performance reviews.</p>
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="username" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="username" className="block text-sm font-medium text-slate-700">
             Username
           </label>
           <input
@@ -131,13 +131,13 @@ const Register: React.FC = () => {
             id="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="Choose a username"
             required
           />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="email" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="email" className="block text-sm font-medium text-slate-700">
             Email
           </label>
           <input
@@ -145,13 +145,13 @@ const Register: React.FC = () => {
             id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="you@company.com"
             required
           />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="password" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="password" className="block text-sm font-medium text-slate-700">
             Password
           </label>
           <input
@@ -159,13 +159,13 @@ const Register: React.FC = () => {
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="Create a strong password"
             required
           />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700">
             Confirm password
           </label>
           <input
@@ -173,13 +173,13 @@ const Register: React.FC = () => {
             id="confirmPassword"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="Re-enter your password"
             required
           />
         </div>
 
-        <div className="space-y-2 text-xs text-slate-400">
+        <div className="space-y-2 text-xs text-slate-500">
           <div
             ref={recaptchaRef}
             className="g-recaptcha"
@@ -193,15 +193,15 @@ const Register: React.FC = () => {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-60"
+          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 disabled:opacity-60"
         >
           {isLoading ? 'Registering…' : 'Verify email'}
         </button>
       </form>
 
-      <div className="mt-4 text-center text-xs text-slate-400">
+      <div className="mt-4 text-center text-xs text-slate-500">
         <span>Already have an account?</span>{' '}
-        <Link to="/login" className="font-medium text-blue-400 hover:text-blue-300">
+        <Link to="/login" className="font-medium text-blue-600 hover:text-blue-500">
           Login
         </Link>
       </div>

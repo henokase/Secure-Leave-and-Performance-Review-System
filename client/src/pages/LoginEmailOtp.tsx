@@ -78,21 +78,21 @@ const LoginEmailOtp: React.FC = () => {
   const combinedError = localError || error;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 md:p-8 shadow-xl shadow-slate-950/60 backdrop-blur">
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 md:p-8 shadow-lg">
       <div className="mb-6 text-center space-y-1">
-        <h1 className="text-2xl font-semibold text-slate-50">Verify your email</h1>
-        <p className="text-xs text-slate-400">Step 2 of 3 · Enter the verification code we sent to your email.</p>
+        <h1 className="text-2xl font-semibold text-slate-900">Verify your email</h1>
+        <p className="text-xs text-slate-500">Step 2 of 3 · Enter the verification code we sent to your email.</p>
       </div>
 
       {combinedError && (
-        <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {combinedError}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="otp" className="block text-sm font-medium text-slate-200">
+          <label htmlFor="otp" className="block text-sm font-medium text-slate-700">
             Verification code
           </label>
           <input
@@ -100,7 +100,7 @@ const LoginEmailOtp: React.FC = () => {
             type="text"
             value={otp}
             onChange={(e) => setOtp(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:border-blue-400"
             placeholder="Enter the 6-digit code"
             required
           />
@@ -109,19 +109,19 @@ const LoginEmailOtp: React.FC = () => {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-60"
+          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 disabled:opacity-60"
         >
           {isLoading ? 'Verifying…' : 'Verify email'}
         </button>
       </form>
 
-      <div className="mt-4 text-center text-xs text-slate-400 space-y-1">
+      <div className="mt-4 text-center text-xs text-slate-500 space-y-1">
         <p>Didn't receive the code?</p>
         <button
           type="button"
           onClick={handleResend}
           disabled={!canResend || isLoading}
-          className="text-xs font-medium text-blue-400 hover:text-blue-300 disabled:opacity-50"
+          className="text-xs font-medium text-blue-600 hover:text-blue-500 disabled:opacity-50"
         >
           {canResend ? 'Resend code' : `You can resend in ${remaining}s`}
         </button>
