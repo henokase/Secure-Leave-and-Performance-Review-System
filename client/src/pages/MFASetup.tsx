@@ -69,70 +69,89 @@ const MFASetup: React.FC = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white p-8 rounded-lg shadow">
-      <h1 className="text-3xl font-bold mb-4 text-center">Set up Multi-Factor Authentication</h1>
-      <p className="mb-4 text-gray-700">
-        Scan the QR code below with your authenticator app (e.g., Google Authenticator, Authy), or
-        enter the secret key manually. Then enter the 6-digit code from your app to complete setup.
-      </p>
+    <div className="w-full max-w-2xl mx-auto rounded-2xl border border-slate-800 bg-slate-900/80 p-6 md:p-8 shadow-xl shadow-slate-950/60 backdrop-blur">
+      <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-50">Set up multi-factor authentication</h1>
+          <p className="text-xs text-slate-400">
+            Scan the QR code, save your backup codes, then confirm with a 6-digit code from your authenticator app.
+          </p>
+        </div>
+        <span className="mt-1 inline-flex items-center rounded-full bg-slate-800 px-3 py-1 text-[11px] font-medium text-slate-300">
+          Step 2 of 2 · Security setup
+        </span>
+      </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded">
+        <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
           {error}
         </div>
       )}
 
-      <div className="mb-4 flex flex-col items-center">
-        <img src={qrCode} alt="MFA QR Code" className="mb-2" />
-        <p className="text-sm text-gray-600 break-all">
-          Secret: <span className="font-mono">{secret}</span>
-        </p>
-      </div>
-
-      <div className="mb-4">
-        <h2 className="font-semibold mb-2">Backup Codes</h2>
-        <p className="text-sm text-gray-700 mb-2">
-          Store these backup codes in a safe place. Each code can be used once if you lose access to your
-          authenticator app.
-        </p>
-        <ul className="mb-2 list-disc list-inside text-sm font-mono">
-          {backupCodes.map((code) => (
-            <li key={code}>{code}</li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={handleDownloadCodes}
-          className="text-blue-600 hover:text-blue-800 text-sm"
-        >
-          Download backup codes
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="mt-4">
-        <div className="mb-4">
-          <label htmlFor="code" className="block text-gray-700 font-medium mb-2">
-            Verification code from authenticator app
-          </label>
-          <input
-            id="code"
-            type="text"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Enter 6-digit code"
-            required
-          />
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-3">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 flex flex-col items-center">
+            <img src={qrCode} alt="MFA QR Code" className="mb-3 w-40 h-40 object-contain" />
+            <p className="text-xs text-slate-400 text-center">
+              Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.), or use the secret
+              below.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
+            <p className="text-xs font-semibold text-slate-300 mb-1">Secret key</p>
+            <p className="break-all font-mono text-xs text-slate-200">{secret}</p>
+          </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
-        >
-          {isLoading ? 'Verifying...' : 'Complete Setup'}
-        </button>
-      </form>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
+            <p className="text-xs font-semibold text-slate-300 mb-1">Backup codes</p>
+            <p className="text-xs text-slate-400 mb-2">
+              Store these backup codes in a safe place. Each code can be used once if you lose access to your
+              authenticator app.
+            </p>
+            <ul className="mb-3 list-none space-y-1 text-xs font-mono text-slate-100">
+              {backupCodes.map((code) => (
+                <li key={code} className="rounded border border-slate-800 bg-slate-950/60 px-2 py-1">
+                  {code}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={handleDownloadCodes}
+              className="text-xs font-medium text-blue-400 hover:text-blue-300"
+            >
+              Download backup codes
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="space-y-1.5">
+              <label htmlFor="code" className="block text-sm font-medium text-slate-200">
+                Verification code from authenticator app
+              </label>
+              <input
+                id="code"
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter 6-digit code"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-60"
+            >
+              {isLoading ? 'Verifying…' : 'Complete setup'}
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 };

@@ -2,7 +2,7 @@ services:
   db:
     image: postgres:15
     container_name: secure_leave_db
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_DB: hrms
       POSTGRES_USER: hrms_user
@@ -21,3 +21,4 @@ services:
 
 volumes:
   postgres_data:
+    name: secure-leave-postgres-data

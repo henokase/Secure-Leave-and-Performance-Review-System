@@ -15,7 +15,8 @@ const Register: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const { register, isLoading, error } = useAuthContext();
   const navigate = useNavigate();
-  const recaptchaRef = useRef(null);
+  const recaptchaRef = useRef<HTMLDivElement | null>(null);
+  const recaptchaWidgetIdRef = useRef<number | null>(null);
 
   // Ensure reCAPTCHA widget is rendered whenever this page is shown
   useEffect(() => {
@@ -31,9 +32,11 @@ const Register: React.FC = () => {
         return;
       }
 
-      window.grecaptcha.render(recaptchaRef.current, {
+      const widgetId = window.grecaptcha.render(recaptchaRef.current, {
         sitekey: '6LfGrAwsAAAAAM_xYwdRTyGvyCMlaC2xK7DtHbGB',
       });
+      recaptchaWidgetIdRef.current = widgetId;
+
     };
 
     // Try immediately, then fall back to polling if the script is still loading
@@ -59,14 +62,16 @@ const Register: React.FC = () => {
       return;
     }
     
-    // Check if reCAPTCHA is available
     if (typeof window.grecaptcha === 'undefined') {
       alert('reCAPTCHA is not loaded. Please refresh the page and try again.');
       return;
     }
     
-    // Get reCAPTCHA response
-    const recaptchaResponse = window.grecaptcha.getResponse();
+    // Get reCAPTCHA response for this widget
+    const widgetId = recaptchaWidgetIdRef.current;
+    const recaptchaResponse = widgetId !== null
+      ? window.grecaptcha.getResponse(widgetId)
+      : window.grecaptcha.getResponse();
     
     if (!recaptchaResponse) {
       alert('Please complete the reCAPTCHA');
@@ -75,8 +80,18 @@ const Register: React.FC = () => {
     
     const response = await register({ username, email, password, recaptchaResponse });
     
-    // Reset reCAPTCHA after submission
-    window.grecaptcha.reset();
+    // Reset reCAPTCHA after submission (only if the widget still exists)
+    if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.reset === 'function') {
+      try {
+        if (recaptchaWidgetIdRef.current !== null) {
+          window.grecaptcha.reset(recaptchaWidgetIdRef.current);
+        } else {
+          window.grecaptcha.reset();
+        }
+      } catch (err) {
+        console.warn('Failed to reset reCAPTCHA widget', err);
+      }
+    }
     
     if (response && response.status === 'success') {
       const { pendingId, qrCode, secret, backupCodes } = response.data as any;
@@ -95,18 +110,21 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white p-8 rounded-lg shadow">
-      <h1 className="text-3xl font-bold mb-6 text-center">Register</h1>
-      
+    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 md:p-8 shadow-xl shadow-slate-950/60 backdrop-blur">
+      <div className="mb-6 text-center space-y-1">
+        <h1 className="text-2xl font-semibold text-slate-50">Create your account</h1>
+        <p className="text-xs text-slate-400">Step 1 of 2 · Account details</p>
+      </div>
+
       {error && (
-        <div className="mb-4 p-3 bg-red-100 text-red-700 rounded">
+        <div className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
           {error}
         </div>
       )}
-      
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label htmlFor="username" className="block text-gray-700 font-medium mb-2">
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor="username" className="block text-sm font-medium text-slate-200">
             Username
           </label>
           <input
@@ -114,13 +132,13 @@ const Register: React.FC = () => {
             id="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             placeholder="Choose a username"
             required
           />
         </div>
-        <div className="mb-4">
-          <label htmlFor="email" className="block text-gray-700 font-medium mb-2">
+        <div className="space-y-1.5">
+          <label htmlFor="email" className="block text-sm font-medium text-slate-200">
             Email
           </label>
           <input
@@ -128,13 +146,13 @@ const Register: React.FC = () => {
             id="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Enter your email"
+            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            placeholder="you@company.com"
             required
           />
         </div>
-        <div className="mb-4">
-          <label htmlFor="password" className="block text-gray-700 font-medium mb-2">
+        <div className="space-y-1.5">
+          <label htmlFor="password" className="block text-sm font-medium text-slate-200">
             Password
           </label>
           <input
@@ -142,49 +160,50 @@ const Register: React.FC = () => {
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Create a password"
+            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            placeholder="Create a strong password"
             required
           />
         </div>
-        <div className="mb-6">
-          <label htmlFor="confirmPassword" className="block text-gray-700 font-medium mb-2">
-            Confirm Password
+        <div className="space-y-1.5">
+          <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-200">
+            Confirm password
           </label>
           <input
             type="password"
             id="confirmPassword"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Confirm your password"
+            className="w-full rounded-lg border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            placeholder="Re-enter your password"
             required
           />
         </div>
-        
-        {/* reCAPTCHA widget */}
-        <div className="mb-6">
-          <div 
+
+        <div className="space-y-2 text-xs text-slate-400">
+          <div
             ref={recaptchaRef}
-            className="g-recaptcha" 
+            className="g-recaptcha"
             data-sitekey="6LfGrAwsAAAAAM_xYwdRTyGvyCMlaC2xK7DtHbGB"
           ></div>
-          <p className="text-sm text-gray-500 mt-2">
+          <p>
             This site is protected by reCAPTCHA and the Google Privacy Policy and Terms of Service apply.
           </p>
         </div>
-        
+
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50"
+          className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-60"
         >
-          {isLoading ? 'Registering...' : 'Register'}
+          {isLoading ? 'Registering…' : 'Continue to MFA setup'}
         </button>
       </form>
-      <div className="mt-4 text-center">
-        <Link to="/login" className="text-blue-600 hover:text-blue-800">
-          Already have an account? Login
+
+      <div className="mt-4 text-center text-xs text-slate-400">
+        <span>Already have an account?</span>{' '}
+        <Link to="/login" className="font-medium text-blue-400 hover:text-blue-300">
+          Login
         </Link>
       </div>
     </div>
