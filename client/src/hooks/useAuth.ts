@@ -28,9 +28,6 @@ interface MFAVerifyParams {
 // Register response data (matches backend /auth/register response)
 interface RegisterResponseData {
   pendingId: string;
-  qrCode: string;
-  secret: string;
-  backupCodes: string[];
 }
 
 export const useAuth = () => {
@@ -38,23 +35,23 @@ export const useAuth = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(authService.isAuthenticated());
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [completeRegistration, setCompleteRegistration] = useState<RegisterResponseData | null>(null);
+  const [pendingRegistration, setPendingRegistration] = useState<RegisterResponseData | null>(null);
   const [isAuthInitialized, setIsAuthInitialized] = useState<boolean>(false);
 
-  // Register a new user (returns pendingId + MFA setup info)
+  // Register a new user (returns pendingId)
   const register = async (params: RegisterParams): Promise<ApiResponse<RegisterResponseData> | null> => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
       const response = await authService.register(params);
-      
+
       if (response.status === 'error') {
         setError(response.message);
         return response;
       }
-      
-      setCompleteRegistration(response.data);
+
+      setPendingRegistration(response.data);
       return response;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
@@ -69,22 +66,22 @@ export const useAuth = () => {
   const login = async (params: LoginParams): Promise<ApiResponse<any> | null> => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
       const response = await authService.login(params);
-      
+
       if (response.status === 'error') {
         setError(response.message);
         return response;
       }
-      
+
       // If MFA is not required, user is fully authenticated
       if (!response.data.requiresMFA) {
         const currentUser = authService.getCurrentUser();
         setUser(currentUser);
         setIsAuthenticated(true);
       }
-      
+
       return response;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
@@ -99,20 +96,20 @@ export const useAuth = () => {
   const verifyMFA = async (params: MFAVerifyParams): Promise<ApiResponse<any> | null> => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
       const response = await authService.verifyMFA(params);
-      
+
       if (response.status === 'error') {
         setError(response.message);
         return response;
       }
-      
+
       // Update user state
       const currentUser = authService.getCurrentUser();
       setUser(currentUser);
       setIsAuthenticated(true);
-      
+
       return response;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
@@ -134,23 +131,131 @@ export const useAuth = () => {
   const refresh = async (): Promise<ApiResponse<any> | null> => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
       const response = await authService.refresh();
-      
+
       if (response.status === 'error') {
         setError(response.message);
         // If refresh fails, logout user
         logout();
         return response;
       }
-      
+
       return response;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
       setError(errorMessage);
       // If refresh fails, logout user
       logout();
+      return { status: 'error', message: errorMessage };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const verifyRegistrationEmailOTP = async (pendingId: string, otp: string): Promise<ApiResponse<{ pendingId: string }> | null> => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await authService.verifyRegistrationEmailOTP({ pendingId, otp });
+
+      if (response.status === 'error') {
+        setError(response.message);
+        return response;
+      }
+
+      return response;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      setError(errorMessage);
+      return { status: 'error', message: errorMessage };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getRegistrationMFASetup = async (pendingId: string): Promise<ApiResponse<{ pendingId: string; qrCode: string; secret: string; backupCodes: string[] }> | null> => {
+    // Do not toggle global isLoading here, otherwise PublicRoute will
+    // unmount/remount MFASetup repeatedly. Just call the API and surface
+    // any error.
+    try {
+      const response = await authService.getRegistrationMFASetup(pendingId);
+
+      if (response.status === 'error') {
+        setError(response.message);
+        return response;
+      }
+
+      return response;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      setError(errorMessage);
+      return { status: 'error', message: errorMessage };
+    }
+  };
+
+  const verifyLoginEmailOTP = async (userId: string, otp: string): Promise<ApiResponse<{ success: true }> | null> => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await authService.verifyLoginEmailOTP({ userId, otp });
+
+      if (response.status === 'error') {
+        setError(response.message);
+        return response;
+      }
+
+      return response;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      setError(errorMessage);
+      return { status: 'error', message: errorMessage };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resendRegistrationEmailOTP = async (pendingId: string): Promise<ApiResponse<{ success: true }> | null> => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await authService.resendRegistrationEmailOTP(pendingId);
+
+      if (response.status === 'error') {
+        setError(response.message);
+        return response;
+      }
+
+      return response;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      setError(errorMessage);
+      return { status: 'error', message: errorMessage };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resendLoginEmailOTP = async (userId: string): Promise<ApiResponse<{ success: true }> | null> => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await authService.resendLoginEmailOTP(userId);
+
+      if (response.status === 'error') {
+        setError(response.message);
+        return response;
+      }
+
+      return response;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      setError(errorMessage);
       return { status: 'error', message: errorMessage };
     } finally {
       setIsLoading(false);
@@ -195,7 +300,12 @@ export const useAuth = () => {
     verifyMFA,
     logout,
     refresh,
-    completeRegistration,
+    pendingRegistration,
+    verifyRegistrationEmailOTP,
+    getRegistrationMFASetup,
+    verifyLoginEmailOTP,
+    resendRegistrationEmailOTP,
+    resendLoginEmailOTP,
     isAuthInitialized,
   };
 };

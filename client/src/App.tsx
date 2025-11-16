@@ -6,6 +6,8 @@ import Register from './pages/Register';
 import HomePage from './pages/HomePage';
 import MFASetup from './pages/MFASetup';
 import MFALogin from './pages/MFALogin';
+import VerifyEmail from './pages/VerifyEmail';
+import LoginEmailOtp from './pages/LoginEmailOtp';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicRoute from './components/PublicRoute';
 
@@ -39,7 +41,23 @@ function App() {
           }
         />
         <Route
-          path="/mfa-setup"
+          path="/verify-email/:pendingId"
+          element={
+            <PublicRoute>
+              <VerifyEmail />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/login/otp/:userId"
+          element={
+            <PublicRoute>
+              <LoginEmailOtp />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/mfa-setup/:pendingId"
           element={
             <PublicRoute>
               <MFASetup />
@@ -47,7 +65,7 @@ function App() {
           }
         />
         <Route
-          path="/mfa-login"
+          path="/mfa-login/:userId"
           element={
             <PublicRoute>
               <MFALogin />

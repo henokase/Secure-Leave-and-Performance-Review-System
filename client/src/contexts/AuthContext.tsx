@@ -15,6 +15,12 @@ interface AuthContextType {
   verifyMFA: (params: { userId: string; token: string; backupCode?: string }) => Promise<ApiResponse<any> | null>;
   logout: () => void;
   refresh: () => Promise<ApiResponse<any> | null>;
+  pendingRegistration: { pendingId: string } | null;
+  verifyRegistrationEmailOTP: (pendingId: string, otp: string) => Promise<ApiResponse<{ pendingId: string }> | null>;
+  getRegistrationMFASetup: (pendingId: string) => Promise<ApiResponse<{ pendingId: string; qrCode: string; secret: string; backupCodes: string[] }> | null>;
+  verifyLoginEmailOTP: (userId: string, otp: string) => Promise<ApiResponse<{ success: true }> | null>;
+  resendRegistrationEmailOTP: (pendingId: string) => Promise<ApiResponse<{ success: true }> | null>;
+  resendLoginEmailOTP: (userId: string) => Promise<ApiResponse<{ success: true }> | null>;
 }
 
 // Create the context with default values

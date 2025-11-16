@@ -102,6 +102,16 @@ class AuthService {
     return apiService.post<{ success: true }>('/auth/login/email-otp-verify', data);
   }
 
+  // Resend registration email OTP
+  async resendRegistrationEmailOTP(pendingId: string): Promise<ApiResponse<{ success: true }>> {
+    return apiService.post<{ success: true }>('/auth/register/email-otp-resend', { pendingId });
+  }
+
+  // Resend login email OTP
+  async resendLoginEmailOTP(userId: string): Promise<ApiResponse<{ success: true }>> {
+    return apiService.post<{ success: true }>('/auth/login/email-otp-resend', { userId });
+  }
+
   // Handle 401 responses by attempting to refresh the access token
   private async handleUnauthorized(): Promise<boolean> {
     const response = await this.refresh();

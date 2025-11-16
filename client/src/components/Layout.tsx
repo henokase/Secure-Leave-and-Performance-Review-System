@@ -12,8 +12,19 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const authPaths = ['/login', '/register', '/mfa-login', '/mfa-setup'];
-  const isAuthPage = authPaths.includes(location.pathname);
+  // Auth pages (including OTP/MFA steps) use the minimal full-screen layout
+  // without navbar/footer. Match both base paths and parameterized routes.
+  const authPathPrefixes = [
+    '/login',
+    '/register',
+    '/verify-email/',
+    '/login/otp/',
+    '/mfa-setup/',
+    '/mfa-login/',
+  ];
+  const isAuthPage = authPathPrefixes.some((prefix) =>
+    location.pathname === prefix || location.pathname.startsWith(prefix)
+  );
 
   const handleLogout = () => {
     logout();

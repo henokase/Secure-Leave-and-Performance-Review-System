@@ -79,29 +79,28 @@ const Register: React.FC = () => {
     }
     
     const response = await register({ username, email, password, recaptchaResponse });
-    
-    // Reset reCAPTCHA after submission (only if the widget still exists)
-    if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.reset === 'function') {
-      try {
-        if (recaptchaWidgetIdRef.current !== null) {
-          window.grecaptcha.reset(recaptchaWidgetIdRef.current);
-        } else {
-          window.grecaptcha.reset();
+
+    // Only reset reCAPTCHA if registration was not successful.
+    // When registration succeeds we immediately navigate away, and trying to
+    // reset after unmount can cause "No reCAPTCHA clients exist" errors.
+    if (!response || response.status === 'error') {
+      if (typeof window.grecaptcha !== 'undefined' && typeof window.grecaptcha.reset === 'function') {
+        try {
+          if (recaptchaWidgetIdRef.current !== null) {
+            window.grecaptcha.reset(recaptchaWidgetIdRef.current);
+          } else {
+            window.grecaptcha.reset();
+          }
+        } catch (err) {
+          console.warn('Failed to reset reCAPTCHA widget', err);
         }
-      } catch (err) {
-        console.warn('Failed to reset reCAPTCHA widget', err);
       }
     }
-    
+
     if (response && response.status === 'success') {
-      const { pendingId, qrCode, secret, backupCodes } = response.data as any;
-      // Navigate to MFA setup page to complete registration
-      navigate('/mfa-setup', {
+      const { pendingId } = response.data as any;
+      navigate(`/verify-email/${pendingId}`, {
         state: {
-          pendingId,
-          qrCode,
-          secret,
-          backupCodes,
           username,
           email,
         },
@@ -196,7 +195,7 @@ const Register: React.FC = () => {
           disabled={isLoading}
           className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-slate-950 disabled:opacity-60"
         >
-          {isLoading ? 'Registering…' : 'Continue to MFA setup'}
+          {isLoading ? 'Registering…' : 'Verify email'}
         </button>
       </form>
 

@@ -390,6 +390,33 @@ export class AuthService {
         return { error: 'Invalid reCAPTCHA. Please try again.' };
       }
 
+      // Check if user already exists
+      const existingUserByUsername = await userService.findUserByUsername(username);
+      const existingUserByEmail = await userService.findUserByEmail(email);
+
+      if (existingUserByUsername || existingUserByEmail) {
+        const details: string[] = [];
+        if (existingUserByUsername) details.push('Username already exists');
+        if (existingUserByEmail) details.push('Email already exists');
+
+        logger.warn('Registration failed - username/email already exist on users table', {
+          username,
+          email,
+          usernameExists: !!existingUserByUsername,
+          emailExists: !!existingUserByEmail,
+        });
+
+        return {
+          error:
+            existingUserByUsername && existingUserByEmail
+              ? 'Username and email already exist'
+              : existingUserByUsername
+              ? 'Username already exists'
+              : 'Email already exists',
+          details,
+        };
+      }
+
       // Validate password policy
       const passwordValidation = this.validatePasswordPolicy(password);
       if (!passwordValidation.isValid) {
@@ -400,6 +427,14 @@ export class AuthService {
       // Hash the password using bcrypt (Note: Requirements mention Argon2id but we're using bcrypt for simplicity)
       const saltRounds = 10;
       const passwordHash = await bcrypt.hash(password, saltRounds);
+
+      // If a pending registration already exists for this username or email,
+      // remove it so we always keep the latest registration attempt.
+      await prisma.pendingUserRegistration.deleteMany({
+        where: {
+          OR: [{ username }, { email }],
+        },
+      });
 
       // Generate TOTP secret and backup codes for MFA setup (QR code will be generated later)
       const { secret } = await this.generateTOTPSetup(username);
@@ -526,12 +561,16 @@ export class AuthService {
     }
   }
 
-  async login(username: string, password: string): Promise<{ user: User; accessToken: string; refreshToken: string; requiresMFA: boolean } | { error: string }> {
+  async login(identifier: string, password: string): Promise<{ user: User; accessToken: string; refreshToken: string; requiresMFA: boolean } | { error: string }> {
     try {
       // Find the user
-      const user = await userService.findUserByUsername(username);
+      let user = await userService.findUserByUsername(identifier);
       if (!user) {
-        logger.warn('Login failed - user not found', { username });
+        user = await userService.findUserByEmail(identifier);
+      }
+
+      if (!user) {
+        logger.warn('Login failed - user not found', { identifier });
         return { error: 'Invalid credentials' };
       }
 
@@ -548,13 +587,13 @@ export class AuthService {
           }
         });
         
-        logger.warn('Login failed - invalid password', { username, userId: user.id, failedAttempts: user.failedAttempts + 1 });
+        logger.warn('Login failed - invalid password', { identifier, userId: user.id, failedAttempts: user.failedAttempts + 1 });
         return { error: 'Invalid credentials' };
       }
 
       // Check if account is locked
       if (user.isLocked && user.lockUntil && user.lockUntil > new Date()) {
-        logger.warn('Login failed - account locked', { username, userId: user.id });
+        logger.warn('Login failed - account locked', { identifier, userId: user.id });
         return { error: 'Account is locked. Please try again later.' };
       }
 
@@ -614,7 +653,7 @@ export class AuthService {
       logger.info('User login requires email OTP and MFA', { userId: user.id, username: user.username });
       return { user, accessToken: '', refreshToken: '', requiresMFA: true };
     } catch (error: any) {
-      logger.error('Login error', { error: error.message, stack: error.stack, username });
+      logger.error('Login error', { error: error.message, stack: error.stack, identifier });
       return { error: 'Login failed. Please try again.' };
     }
   }

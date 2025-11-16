@@ -90,7 +90,7 @@ const Login: React.FC = () => {
     if (response && response.status === 'success') {
       if (response.data?.requiresMFA) {
         const userId = (response.data as any).userId || (response.data as any).user?.id;
-        navigate('/mfa-login', { state: { userId } });
+        navigate(`/login/otp/${userId}`, { state: { userId } });
       } else {
         navigate('/dashboard');
       }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuthContext } from '../contexts/AuthContext';
 
 interface MFALoginLocationState {
@@ -9,6 +9,7 @@ interface MFALoginLocationState {
 const MFALogin: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { userId: userIdParam } = useParams<{ userId: string }>();
   const state = location.state as MFALoginLocationState | null;
   const { verifyMFA, isLoading, error } = useAuthContext();
 
@@ -16,12 +17,12 @@ const MFALogin: React.FC = () => {
   const [backupCode, setBackupCode] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  if (!state) {
+  const userId = userIdParam || state?.userId;
+
+  if (!userId) {
     navigate('/login');
     return null;
   }
-
-  const { userId } = state;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

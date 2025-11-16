@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuthContext } from '../contexts/AuthContext';
 
 interface MFASetupLocationState {
@@ -14,18 +14,50 @@ interface MFASetupLocationState {
 const MFASetup: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const state = location.state as MFASetupLocationState | null;
-  const { isLoading } = useAuthContext();
+  const { pendingId: pendingIdParam } = useParams<{ pendingId: string }>();
+  const { getRegistrationMFASetup, isLoading } = useAuthContext();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [qrCode, setQrCode] = useState<string>('');
+  const [secret, setSecret] = useState<string>('');
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
 
-  if (!state) {
-    // If we don't have setup data, send the user back to registration
-    navigate('/register');
-    return null;
-  }
+  const state = location.state as MFASetupLocationState | null;
+  const username = state?.username;
+  const email = state?.email;
+  const pendingId = pendingIdParam || state?.pendingId;
 
-  const { pendingId, qrCode, secret, backupCodes, username, email } = state;
+  useEffect(() => {
+    if (!pendingId) {
+      navigate('/register');
+      return;
+    }
+
+    let isMounted = true;
+
+    const loadSetup = async () => {
+      const response = await getRegistrationMFASetup(pendingId);
+
+      if (!response || response.status === 'error') {
+        if (!isMounted) return;
+        setError(response?.message || 'Failed to load MFA setup data');
+        return;
+      }
+
+      if (!isMounted) return;
+
+      const data = response.data as any;
+      setQrCode(data.qrCode);
+      setSecret(data.secret);
+      setBackupCodes(data.backupCodes || []);
+    };
+
+    void loadSetup();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [pendingId, navigate]);
 
   const handleDownloadCodes = () => {
     const blob = new Blob([
@@ -91,7 +123,9 @@ const MFASetup: React.FC = () => {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 flex flex-col items-center">
-            <img src={qrCode} alt="MFA QR Code" className="mb-3 w-40 h-40 object-contain" />
+            {qrCode && (
+              <img src={qrCode} alt="MFA QR Code" className="mb-3 w-40 h-40 object-contain" />
+            )}
             <p className="text-xs text-slate-400 text-center">
               Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.), or use the secret
               below.
