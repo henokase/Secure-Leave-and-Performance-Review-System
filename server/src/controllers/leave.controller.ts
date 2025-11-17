@@ -77,10 +77,11 @@ export class LeaveController {
       const userId = (req as any).user.userId; // Get userId from authenticated user
       const { id } = req.params;
       
-      const leave = await leaveService.getLeaveById(id);
+      // Use resource attached by middleware (fetchLeaveResource)
+      const leave = (req as any).resource;
       
       if (!leave) {
-        logger.warn('Leave not found', { userId, leaveId: id });
+        logger.warn('Leave not found (resource not attached)', { userId, leaveId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Leave not found' 

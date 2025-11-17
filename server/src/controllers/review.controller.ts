@@ -106,10 +106,11 @@ export class ReviewController {
       const userId = (req as any).user.userId; // Get userId from authenticated user
       const { id } = req.params;
       
-      const review = await reviewService.getReviewById(id);
+      // Use resource attached by middleware (fetchReviewResource)
+      const review = (req as any).resource;
       
       if (!review) {
-        logger.warn('Review not found', { userId, reviewId: id });
+        logger.warn('Review not found (resource not attached)', { userId, reviewId: id });
         res.status(404).json({ 
           status: 'error', 
           message: 'Review not found' 
