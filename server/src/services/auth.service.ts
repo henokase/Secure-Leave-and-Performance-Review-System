@@ -147,7 +147,8 @@ export class AuthService {
         return { error: 'OTP has expired. Please request a new code.' };
       }
 
-      if (user.emailOtp !== otp) {
+      const isOtpValid = await this.verifyEmailOTP(otp, user.emailOtp);
+      if (!isOtpValid) {
         logger.warn('Email OTP verification failed - invalid OTP', { userId });
         return { error: 'Invalid OTP. Please try again.' };
       }
@@ -192,7 +193,8 @@ export class AuthService {
         return { error: 'OTP has expired. Please register again.' };
       }
 
-      if (pending.emailOtp !== otp) {
+      const isOtpValid = await this.verifyEmailOTP(otp, pending.emailOtp);
+      if (!isOtpValid) {
         logger.warn('Registration email OTP verification failed - invalid OTP', { pendingId });
         return { error: 'Invalid OTP. Please try again.' };
       }
@@ -227,12 +229,13 @@ export class AuthService {
       }
 
       const otp = this.generateEmailOTP();
+      const hashedOtp = await this.hashEmailOTP(otp);
       const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
       await prisma.pendingUserRegistration.update({
         where: { id: pendingId },
         data: {
-          emailOtp: otp,
+          emailOtp: hashedOtp,
           emailOtpExpiresAt: otpExpiresAt,
           isEmailVerified: false,
         },
@@ -266,12 +269,13 @@ export class AuthService {
       }
 
       const otp = this.generateEmailOTP();
+      const hashedOtp = await this.hashEmailOTP(otp);
       const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
       await prisma.user.update({
         where: { id: userId },
         data: {
-          emailOtp: otp,
+          emailOtp: hashedOtp,
           emailOtpExpiresAt: otpExpiresAt,
         },
       });
@@ -308,15 +312,30 @@ export class AuthService {
         return { error: 'MFA secret not found. Please try again.' };
       }
 
+      // Generate fresh backup codes for display (since stored ones are hashed)
+      const plainBackupCodes = this.generateBackupCodes();
+      const hashedBackupCodes = await this.hashBackupCodes(plainBackupCodes);
+      
+      // Update the pending registration with the new hashed backup codes
+      await prisma.pendingUserRegistration.update({
+        where: { id: pendingId },
+        data: { backupCodes: hashedBackupCodes },
+      });
+
+      // Decrypt the TOTP secret for QR code generation
+      const plainSecret = this.isSecretEncrypted(pending.totpSecret) 
+        ? this.decryptMFASecret(pending.totpSecret)
+        : pending.totpSecret;
+
       const appName = 'SecureLeaveSystem';
-      const otpauth = authenticator.keyuri(pending.username, appName, pending.totpSecret);
+      const otpauth = authenticator.keyuri(pending.username, appName, plainSecret);
       const qrCode = await QRCode.toDataURL(otpauth);
 
       logger.info('Registration MFA setup data loaded', { pendingId, username: pending.username });
       return {
         qrCode,
-        secret: pending.totpSecret,
-        backupCodes: pending.backupCodes,
+        secret: plainSecret, // Return plain secret for display (one-time only)
+        backupCodes: plainBackupCodes, // Return plain codes for user to save
       };
     } catch (error: any) {
       logger.error('Get registration MFA setup error', { error: error.message, stack: error.stack, pendingId });
@@ -364,10 +383,114 @@ export class AuthService {
     return codes;
   }
 
-  // Verify TOTP token
+  // Hash backup codes for secure storage
+  async hashBackupCodes(codes: string[]): Promise<string[]> {
+    const saltRounds = 10;
+    const hashedCodes: string[] = [];
+    
+    for (const code of codes) {
+      const hashedCode = await bcrypt.hash(code, saltRounds);
+      hashedCodes.push(hashedCode);
+    }
+    
+    return hashedCodes;
+  }
+
+  // Verify backup code against stored hashed codes
+  async verifyBackupCode(plainCode: string, hashedCodes: string[]): Promise<{ isValid: boolean; codeIndex: number }> {
+    for (let i = 0; i < hashedCodes.length; i++) {
+      const isMatch = await bcrypt.compare(plainCode, hashedCodes[i]);
+      if (isMatch) {
+        return { isValid: true, codeIndex: i };
+      }
+    }
+    return { isValid: false, codeIndex: -1 };
+  }
+
+  // Hash MFA secret for secure storage
+  async hashMFASecret(secret: string): Promise<string> {
+    const saltRounds = 10;
+    return await bcrypt.hash(secret, saltRounds);
+  }
+
+  // Verify MFA secret against stored hash
+  async verifyMFASecret(plainSecret: string, hashedSecret: string): Promise<boolean> {
+    return await bcrypt.compare(plainSecret, hashedSecret);
+  }
+
+  // Hash email OTP for secure storage
+  async hashEmailOTP(otp: string): Promise<string> {
+    const saltRounds = 10;
+    return await bcrypt.hash(otp, saltRounds);
+  }
+
+  // Verify email OTP against stored hash
+  async verifyEmailOTP(plainOtp: string, hashedOtp: string): Promise<boolean> {
+    return await bcrypt.compare(plainOtp, hashedOtp);
+  }
+
+  // Encrypt MFA secret for secure storage (reversible encryption for TOTP)
+  encryptMFASecret(secret: string): string {
+    const crypto = require('crypto');
+    const algorithm = 'aes-256-cbc';
+    const secretKey = process.env.MFA_ENCRYPTION_KEY || 'default-32-character-secret-key!!';
+    
+    // Ensure key is 32 bytes for AES-256
+    const key = crypto.createHash('sha256').update(secretKey).digest();
+    const iv = crypto.randomBytes(16);
+    
+    const cipher = crypto.createCipheriv(algorithm, key, iv);
+    
+    let encrypted = cipher.update(secret, 'utf8', 'hex');
+    encrypted += cipher.final('hex');
+    
+    // Combine iv + encrypted
+    return iv.toString('hex') + ':' + encrypted;
+  }
+
+  // Decrypt MFA secret for TOTP verification
+  decryptMFASecret(encryptedSecret: string): string {
+    const crypto = require('crypto');
+    const algorithm = 'aes-256-cbc';
+    const secretKey = process.env.MFA_ENCRYPTION_KEY || 'default-32-character-secret-key!!';
+    
+    // Ensure key is 32 bytes for AES-256
+    const key = crypto.createHash('sha256').update(secretKey).digest();
+    
+    const parts = encryptedSecret.split(':');
+    if (parts.length !== 2) {
+      throw new Error('Invalid encrypted secret format');
+    }
+    
+    const iv = Buffer.from(parts[0], 'hex');
+    const encrypted = parts[1];
+    
+    const decipher = crypto.createDecipheriv(algorithm, key, iv);
+    
+    let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+    decrypted += decipher.final('utf8');
+    
+    return decrypted;
+  }
+
+  // Check if secret is encrypted (new format) vs plain (old format)
+  isSecretEncrypted(secret: string): boolean {
+    return secret.includes(':') && secret.split(':').length === 2;
+  }
+
+  // Verify TOTP token (supports both encrypted and plain secrets for migration)
   verifyTOTPToken(secret: string, token: string): boolean {
     try {
-      const isValid = authenticator.check(token, secret);
+      let plainSecret: string;
+      
+      if (this.isSecretEncrypted(secret)) {
+        plainSecret = this.decryptMFASecret(secret);
+      } else {
+        // Backward compatibility for plain secrets
+        plainSecret = secret;
+      }
+      
+      const isValid = authenticator.check(token, plainSecret);
       return isValid;
     } catch (error: any) {
       logger.error('TOTP verification error', { error: error.message, stack: error.stack });
@@ -438,7 +561,9 @@ export class AuthService {
 
       // Generate TOTP secret and backup codes for MFA setup (QR code will be generated later)
       const { secret } = await this.generateTOTPSetup(username);
-      const backupCodes = this.generateBackupCodes();
+      const encryptedSecret = this.encryptMFASecret(secret);
+      const plainBackupCodes = this.generateBackupCodes();
+      const hashedBackupCodes = await this.hashBackupCodes(plainBackupCodes);
 
       // Create a pending registration entry; final User is created after email + TOTP verification
       const pending = await prisma.pendingUserRegistration.create({
@@ -448,20 +573,21 @@ export class AuthService {
           passwordHash,
           role: 'EMPLOYEE',
           clearance: 'PUBLIC',
-          totpSecret: secret,
-          backupCodes,
+          totpSecret: encryptedSecret,
+          backupCodes: hashedBackupCodes,
           // expiresAt: new Date(Date.now() + 60 * 60 * 1000), // optional expiry
         },
       });
 
       // Generate and store email OTP for registration
       const otp = this.generateEmailOTP();
+      const hashedOtp = await this.hashEmailOTP(otp);
       const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
       await prisma.pendingUserRegistration.update({
         where: { id: pending.id },
         data: {
-          emailOtp: otp,
+          emailOtp: hashedOtp,
           emailOtpExpiresAt: otpExpiresAt,
           isEmailVerified: false,
         },
@@ -527,7 +653,7 @@ export class AuthService {
         return { error: 'Invalid verification code. Please try again.' };
       }
 
-      // Create the final User record
+      // Create the final User record (totpSecret is already encrypted)
       const user = await prisma.user.create({
         data: {
           username: pending.username,
@@ -535,8 +661,8 @@ export class AuthService {
           passwordHash: pending.passwordHash,
           role: pending.role,
           clearance: pending.clearance,
-          mfaSecret: pending.totpSecret,
-          backupCodes: pending.backupCodes,
+          mfaSecret: pending.totpSecret, // Already encrypted
+          backupCodes: pending.backupCodes, // Already hashed
           refreshTokenVersion: 0,
         },
       });
@@ -631,12 +757,13 @@ export class AuthService {
 
       // If MFA is enabled, generate and send an email OTP before MFA TOTP verification
       const otp = this.generateEmailOTP();
+      const hashedOtp = await this.hashEmailOTP(otp);
       const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
       await prisma.user.update({
         where: { id: user.id },
         data: {
-          emailOtp: otp,
+          emailOtp: hashedOtp,
           emailOtpExpiresAt: otpExpiresAt,
         },
       });
@@ -674,16 +801,18 @@ export class AuthService {
 
       // First, allow using a one-time backup code if provided
       if (backupCode) {
-        const hasCode = user.backupCodes && user.backupCodes.includes(backupCode);
-        if (hasCode) {
-          // Remove the used backup code
-          const remainingCodes = user.backupCodes.filter((code) => code !== backupCode);
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { backupCodes: { set: remainingCodes } },
-          });
-          logger.info('MFA verified using backup code', { userId });
-          isValid = true;
+        if (user.backupCodes && user.backupCodes.length > 0) {
+          const verificationResult = await this.verifyBackupCode(backupCode, user.backupCodes);
+          if (verificationResult.isValid) {
+            // Remove the used backup code by index
+            const remainingCodes = user.backupCodes.filter((_, index) => index !== verificationResult.codeIndex);
+            await prisma.user.update({
+              where: { id: user.id },
+              data: { backupCodes: { set: remainingCodes } },
+            });
+            logger.info('MFA verified using backup code', { userId, codeIndex: verificationResult.codeIndex });
+            isValid = true;
+          }
         }
       }
 
@@ -796,11 +925,12 @@ export class AuthService {
 
       // Generate TOTP setup
       const { secret, qrCode } = await this.generateTOTPSetup(user.username);
+      const encryptedSecret = this.encryptMFASecret(secret);
 
-      // Store the secret (in a real implementation, this should be encrypted)
+      // Store the encrypted secret
       await prisma.user.update({
         where: { id: userId },
-        data: { mfaSecret: secret }
+        data: { mfaSecret: encryptedSecret }
       });
 
       // Send MFA setup information via email
