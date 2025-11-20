@@ -7,7 +7,7 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { isAuthenticated, isAuthInitialized, isLoading } = useAuthContext();
+  const { user, isAuthenticated, isAuthInitialized, isLoading } = useAuthContext();
 
   // While auth status is being determined (initial token/refresh check), avoid redirecting
   if (!isAuthInitialized || isLoading) {
@@ -26,8 +26,13 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Redirect admin users to admin panel
+  if (user.role === 'ADMIN') {
+    return <Navigate to="/admin" replace />;
   }
 
   return <>{children}</>;
