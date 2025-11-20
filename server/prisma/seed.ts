@@ -6,10 +6,10 @@ import bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 
 async function main() {
-  // Clear existing data
-  await prisma.performanceReview.deleteMany();
-  await prisma.leave.deleteMany();
-  await prisma.user.deleteMany();
+  console.log('🌱 Starting database seeding...');
+  console.log('ℹ️  NOTE: This seed script preserves existing data');
+  console.log('ℹ️  It will ADD new test data without deleting existing records');
+  console.log('ℹ️  Duplicate users will be skipped automatically\n');
 
   // Hash password function
   const hashPassword = async (password: string): Promise<string> => {
@@ -80,9 +80,19 @@ async function main() {
   console.log('Creating users...');
   const createdUsers: User[] = [];
   for (const userData of userDatas) {
-    const user = await prisma.user.create({ data: userData });
-    createdUsers.push(user);
-    console.log(`Created user: ${user.username} (${user.role})`);
+    // Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { username: userData.username }
+    });
+    
+    if (existingUser) {
+      console.log(`User ${userData.username} already exists, skipping creation`);
+      createdUsers.push(existingUser);
+    } else {
+      const user = await prisma.user.create({ data: userData });
+      createdUsers.push(user);
+      console.log(`Created user: ${user.username} (${user.role})`);
+    }
   }
 
   // Create leave requests
@@ -156,7 +166,9 @@ async function main() {
     console.log(`Created performance review for ${employee?.username} by ${reviewer?.username}: Rating ${reviewData.rating}`);
   }
 
-  console.log('Seed data created successfully!');
+  console.log('\n✅ Seed data created successfully!');
+  console.log('✅ Existing data has been preserved');
+  console.log('✅ New test users and sample data added to the database');
 }
 
 main()

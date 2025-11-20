@@ -1,9 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -15,71 +9,68 @@ datasource db {
 }
 
 model User {
-  id              String   @id @default(cuid())
-  username        String   @unique
-  email           String   @unique
-  passwordHash    String
-  role            Role
-  department      String?
-  clearance       Clearance
-  mfaSecret       String?
-  backupCodes     String[]
-  emailOtp        String?
-  emailOtpExpiresAt DateTime?
-  isEmailVerified Boolean  @default(false)
-  isLocked        Boolean  @default(false)
-  failedAttempts  Int      @default(0)
-  lockUntil       DateTime?
-  refreshTokenVersion Int  @default(0)
-  leaves          Leave[]
-  reviewsWritten  PerformanceReview[] @relation("Reviewer")
-  reviewsReceived PerformanceReview[] @relation("Employee")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                  String              @id @default(cuid())
+  username            String              @unique
+  email               String              @unique
+  passwordHash        String
+  role                Role
+  department          String?
+  clearance           Clearance
+  mfaSecret           String?
+  backupCodes         String[]
+  emailOtp            String?
+  emailOtpExpiresAt   DateTime?
+  isEmailVerified     Boolean             @default(false)
+  isLocked            Boolean             @default(false)
+  failedAttempts      Int                 @default(0)
+  lockUntil           DateTime?
+  refreshTokenVersion Int                 @default(0)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  leaves              Leave[]
+  reviewsReceived     PerformanceReview[] @relation("Employee")
+  reviewsWritten      PerformanceReview[] @relation("Reviewer")
 }
 
-// Pending user registration used for MFA-first signup flow.
-// The real User record is only created after TOTP is verified.
 model PendingUserRegistration {
-  id           String   @id @default(cuid())
-  username     String   @unique
-  email        String   @unique
-  passwordHash String
-  role         Role
-  clearance    Clearance
-  totpSecret   String
-  backupCodes  String[]
-  createdAt    DateTime @default(now())
-  // Optional expiry for pending registrations (e.g. 1 hour)
-  expiresAt    DateTime?
-  emailOtp     String?
+  id                String    @id @default(cuid())
+  username          String    @unique
+  email             String    @unique
+  passwordHash      String
+  role              Role
+  clearance         Clearance
+  totpSecret        String
+  backupCodes       String[]
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime?
+  emailOtp          String?
   emailOtpExpiresAt DateTime?
-  isEmailVerified Boolean @default(false)
+  isEmailVerified   Boolean   @default(false)
 }
 
 model Leave {
-  id          String   @id @default(cuid())
-  userId      String
-  startDate   DateTime
-  endDate     DateTime
-  reason      String
-  status      LeaveStatus @default(PENDING)
-  approvedBy  String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  user        User     @relation(fields: [userId], references: [id])
+  id         String      @id @default(cuid())
+  userId     String
+  startDate  DateTime
+  endDate    DateTime
+  reason     String
+  status     LeaveStatus @default(PENDING)
+  approvedBy String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  user       User        @relation(fields: [userId], references: [id])
 }
 
 model PerformanceReview {
-  id          String   @id @default(cuid())
-  employeeId  String
-  reviewerId  String
-  rating      Int      @db.SmallInt
-  comments    String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  employee    User     @relation("Employee", fields: [employeeId], references: [id])
-  reviewer    User     @relation("Reviewer", fields: [reviewerId], references: [id])
+  id         String   @id @default(cuid())
+  employeeId String
+  reviewerId String
+  rating     Int      @db.SmallInt
+  comments   String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  employee   User     @relation("Employee", fields: [employeeId], references: [id])
+  reviewer   User     @relation("Reviewer", fields: [reviewerId], references: [id])
 }
 
 model Backup {
@@ -92,21 +83,21 @@ model Backup {
   updatedAt DateTime @updatedAt
 }
 
-enum Role { 
-  EMPLOYEE 
-  MANAGER 
-  HR 
-  ADMIN 
+enum Role {
+  EMPLOYEE
+  MANAGER
+  HR
+  ADMIN
 }
 
-enum Clearance { 
-  PUBLIC 
-  INTERNAL 
-  CONFIDENTIAL 
+enum Clearance {
+  PUBLIC
+  INTERNAL
+  CONFIDENTIAL
 }
 
-enum LeaveStatus { 
-  PENDING 
-  APPROVED 
-  REJECTED 
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
