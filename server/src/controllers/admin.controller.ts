@@ -1,4 +1,6 @@
-import { Request, Response } from 'express';
+  import { Request, Response } from 'express';
+import bcrypt from 'bcrypt';
+
 import { UserService } from '../services/user.service';
 import { LeaveService } from '../services/leave.service';
 import { ReviewService } from '../services/review.service';
@@ -16,12 +18,52 @@ const backupService = new BackupService();
 const monitoringService = new MonitoringService();
 
 export class AdminController {
+  private sanitizeUserPayload(payload: any, { isCreate }: { isCreate: boolean }) {
+    const sanitized: Record<string, any> = {};
+
+    if (typeof payload.username === 'string' && payload.username.trim()) {
+      sanitized.username = payload.username.trim();
+    }
+
+    if (typeof payload.email === 'string' && payload.email.trim()) {
+      sanitized.email = payload.email.trim().toLowerCase();
+    }
+
+    if (typeof payload.role === 'string' && payload.role.trim()) {
+      sanitized.role = payload.role.trim().toUpperCase();
+    }
+
+    if (Object.prototype.hasOwnProperty.call(payload, 'department')) {
+      sanitized.department = typeof payload.department === 'string' && payload.department.trim()
+        ? payload.department.trim()
+        : null;
+    }
+
+    if (typeof payload.clearance === 'string' && payload.clearance.trim()) {
+      sanitized.clearance = payload.clearance.trim().toUpperCase();
+    } else if (isCreate && !sanitized.clearance) {
+      sanitized.clearance = 'PUBLIC';
+    }
+
+    return sanitized;
+  }
+
+  private generateTemporaryPassword(length = 12) {
+    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';
+    let password = '';
+    for (let i = 0; i < length; i++) {
+      const index = Math.floor(Math.random() * charset.length);
+      password += charset[index];
+    }
+    return password;
+  }
+
   // Get all users with pagination and filtering
   async getAllUsers(req: Request, res: Response): Promise<void> {
     try {
       const { page = 1, limit = 10, search, role } = req.query;
       const skip = (Number(page) - 1) * Number(limit);
-      
+
       // Build where clause for filtering
       const where: any = {};
       if (search) {
@@ -124,22 +166,23 @@ export class AdminController {
   async createUser(req: Request, res: Response): Promise<void> {
     try {
       const userData = req.body;
+      const sanitizedData = this.sanitizeUserPayload(userData, { isCreate: true });
       
       // Basic validation
-      if (!userData.username || !userData.email || !userData.role) {
+      if (!sanitizedData.username || !sanitizedData.email || !sanitizedData.role || !userData.password) {
         res.status(400).json({ 
           status: 'error', 
-          message: 'Username, email, and role are required' 
+          message: 'Username, email, role, and password are required' 
         });
         return;
       }
       
       // Check if user already exists
-      const existingUser = await userService.findUserByUsername(userData.username);
+      const existingUser = await userService.findUserByUsername(sanitizedData.username);
       if (existingUser) {
         logger.warn('Admin attempted to create duplicate user', { 
           adminId: (req as any).user.userId, 
-          username: userData.username 
+          username: sanitizedData.username 
         });
         res.status(400).json({ 
           status: 'error', 
@@ -147,11 +190,26 @@ export class AdminController {
         });
         return;
       }
+
+      const existingEmail = await userService.findUserByEmail(sanitizedData.email);
+      if (existingEmail) {
+        logger.warn('Admin attempted to create duplicate email', {
+          adminId: (req as any).user.userId,
+          email: sanitizedData.email,
+        });
+        res.status(400).json({
+          status: 'error',
+          message: 'Email already exists',
+        });
+        return;
+      }
       
-      // Create user (password will be generated and sent via email)
+      const passwordHash = await bcrypt.hash(userData.password.trim(), 10);
+
       const user = await userService.createUser({
-        ...userData,
-        passwordHash: '' // Will be set by admin service
+        ...sanitizedData,
+        passwordHash,
+        backupCodes: [],
       });
       
       logger.info('Admin created new user', { 
@@ -183,6 +241,7 @@ export class AdminController {
     try {
       const { id } = req.params;
       const userData = req.body;
+      const sanitizedData = this.sanitizeUserPayload(userData, { isCreate: false });
       
       // Check if user exists
       const existingUser = await userService.findUserById(id);
@@ -197,9 +256,40 @@ export class AdminController {
         });
         return;
       }
-      
-      // Update user
-      const user = await userService.updateUser(id, userData);
+
+      // Check for username/email uniqueness if being updated
+      if (sanitizedData.username && sanitizedData.username !== existingUser.username) {
+        const existingUsername = await userService.findUserByUsername(sanitizedData.username);
+        if (existingUsername) {
+          res.status(400).json({
+            status: 'error',
+            message: 'Username already exists',
+          });
+          return;
+        }
+      }
+
+      if (sanitizedData.email && sanitizedData.email !== existingUser.email) {
+        const existingEmail = await userService.findUserByEmail(sanitizedData.email);
+        if (existingEmail) {
+          res.status(400).json({
+            status: 'error',
+            message: 'Email already exists',
+          });
+          return;
+        }
+      }
+
+      if (Object.keys(sanitizedData).length === 0) {
+        res.status(400).json({
+          status: 'error',
+          message: 'No valid fields provided for update',
+        });
+        return;
+      }
+
+      // Update user (no password required for updates now)
+      const user = await userService.updateUser(id, sanitizedData);
       
       logger.info('Admin updated user', { 
         adminId: (req as any).user.userId, 
@@ -213,6 +303,56 @@ export class AdminController {
       });
     } catch (error: any) {
       logger.error('Admin update user error', { 
+        error: error.message, 
+        stack: error.stack,
+        adminId: (req as any).user.userId 
+      });
+      res.status(500).json({ 
+        status: 'error', 
+        message: 'Internal server error' 
+      });
+    }
+  }
+
+  // Reset user password to default
+  async resetUserPassword(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      
+      // Check if user exists
+      const existingUser = await userService.findUserById(id);
+      if (!existingUser) {
+        logger.warn('Admin attempted to reset password for non-existent user', { 
+          adminId: (req as any).user.userId, 
+          userId: id 
+        });
+        res.status(404).json({ 
+          status: 'error', 
+          message: 'User not found' 
+        });
+        return;
+      }
+      
+      // Reset password to default
+      const defaultPassword = '12345678';
+      const passwordHash = await bcrypt.hash(defaultPassword, 10);
+      
+      // Update user with new password
+      const user = await userService.updateUser(id, { passwordHash });
+      
+      logger.info('Admin reset user password', { 
+        adminId: (req as any).user.userId, 
+        userId: id,
+        username: existingUser.username 
+      });
+      
+      res.status(200).json({
+        status: 'success',
+        message: 'Password reset successfully',
+        data: { user }
+      });
+    } catch (error: any) {
+      logger.error('Admin reset password error', { 
         error: error.message, 
         stack: error.stack,
         adminId: (req as any).user.userId 

@@ -19,9 +19,12 @@ router.post('/users', (req, res) => adminController.createUser(req, res));
 router.put('/users/:id', (req, res) => adminController.updateUser(req, res));
 router.delete('/users/:id', (req, res) => adminController.deleteUser(req, res));
 router.patch('/users/:id/role', (req, res) => adminController.updateUserRole(req, res));
+router.post('/users/:id/reset-password', (req, res) => adminController.resetUserPassword(req, res));
 
 // Log management routes
 router.get('/logs', (req, res) => adminController.getLogs(req, res));
+router.post('/logs/search', (req, res) => adminController.searchLogs(req, res));
+router.get('/logs/download', (req, res) => adminController.downloadLogFile(req, res));
 
 // Backup management routes
 router.get('/backups', (req, res) => adminController.getBackups(req, res));
