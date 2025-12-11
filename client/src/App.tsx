@@ -1,7 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import AdminLayout from './components/admin/AdminLayout';
-import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import HomePage from './pages/HomePage';
@@ -17,6 +16,15 @@ import UserManagement from './pages/admin/UserManagement';
 import LeaveManagement from './pages/admin/LeaveManagement';
 import ReviewManagement from './pages/admin/ReviewManagement';
 // import SystemSettings from './pages/admin/SystemSettings';
+
+// User Dashboard Components
+import UserLayout from './components/UserLayout';
+import Overview from './pages/user/Overview';
+import MyLeaves from './pages/user/MyLeaves';
+import MyReviews from './pages/user/MyReviews';
+import Profile from './pages/user/Profile';
+import ManageLeaves from './pages/user/ManageLeaves';
+import ManageReviews from './pages/user/ManageReviews';
 import SecurityAudit from './pages/admin/SecurityAudit';
 import AdminLogsPage from './components/admin/logs/AdminLogsPage';
 
@@ -44,6 +52,25 @@ function App() {
         }
       />
 
+      {/* User Dashboard Routes - Use UserLayout for authenticated users */}
+      <Route
+        path="/dashboard/*"
+        element={
+          <ProtectedRoute>
+            <UserLayout>
+              <Routes>
+                <Route index element={<Overview />} />
+                <Route path="leaves" element={<MyLeaves />} />
+                <Route path="reviews" element={<MyReviews />} />
+                <Route path="profile" element={<Profile />} />
+                <Route path="manage-leaves" element={<ManageLeaves />} />
+                <Route path="manage-reviews" element={<ManageReviews />} />
+              </Routes>
+            </UserLayout>
+          </ProtectedRoute>
+        }
+      />
+
       {/* Regular User Routes - Use Layout for non-admin users */}
       <Route
         path="/*"
@@ -51,14 +78,6 @@ function App() {
           <Layout>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
               <Route
                 path="/login"
                 element={

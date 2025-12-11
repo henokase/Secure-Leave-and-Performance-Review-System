@@ -226,11 +226,11 @@ export class LeaveController {
   // Get pending leaves for approval (for managers/HR)
   async getPendingLeaves(req: Request, res: Response): Promise<void> {
     try {
-      // In a real implementation, we would check if the user has manager/HR role
-      // For now, we'll just get all pending leaves
-      
-      const leaves = await leaveService.getPendingLeaves();
-      
+      const user = (req as any).user;
+      let leaves = await leaveService.getPendingLeaves();
+      if (user?.role === 'MANAGER' && user.department) {
+        leaves = leaves.filter((leave: any) => leave.user?.department === user.department);
+      }
       logger.info('Pending leaves retrieved', { count: leaves.length });
       res.status(200).json({
         status: 'success',
@@ -289,6 +289,15 @@ export class LeaveController {
         res.status(400).json({ 
           status: 'error', 
           message: error.message 
+        });
+        return;
+      }
+      
+      if (error.message === 'Cannot approve or reject your own leave request') {
+        logger.warn('Self-approval attempt blocked', { leaveId: id, userId: (req as any).user?.userId });
+        res.status(400).json({
+          status: 'error',
+          message: error.message,
         });
         return;
       }

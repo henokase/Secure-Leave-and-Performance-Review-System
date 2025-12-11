@@ -3,14 +3,23 @@ import { CalendarIcon, ClockIcon, CheckIcon, XMarkIcon } from '@heroicons/react/
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { leaveService, type LeaveRequest, type LeaveStats } from '../../services/leave.service';
+import { useAuthContext } from '../../contexts/AuthContext';
 
 const LeaveManagement: React.FC = () => {
+  const { user } = useAuthContext();
+  const isManagerOrHR = user?.role === 'MANAGER' || user?.role === 'HR';
+
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   const [stats, setStats] = useState<LeaveStats>({ pending: 0, approved: 0, rejected: 0, thisMonth: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'APPROVED' | 'REJECTED' | null>(null);
+  const [confirmTargetLeave, setConfirmTargetLeave] = useState<LeaveRequest | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   // Load pending leaves when component mounts
   useEffect(() => {
@@ -44,6 +53,41 @@ const LeaveManagement: React.FC = () => {
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setSelectedLeave(null);
+  };
+
+  const openConfirmModal = (leave: LeaveRequest, action: 'APPROVED' | 'REJECTED') => {
+    setConfirmTargetLeave(leave);
+    setConfirmAction(action);
+    setIsConfirmModalOpen(true);
+  };
+
+  const handleCloseConfirmModal = () => {
+    if (isProcessing) return;
+    setIsConfirmModalOpen(false);
+    setConfirmAction(null);
+    setConfirmTargetLeave(null);
+  };
+
+  const handleConfirmProcess = async () => {
+    if (!confirmTargetLeave || !confirmAction) return;
+
+    try {
+      setIsProcessing(true);
+      setError('');
+
+      const response = await leaveService.processLeave(confirmTargetLeave.id, confirmAction);
+
+      if (response.status === 'success') {
+        await loadPendingLeaves();
+        handleCloseConfirmModal();
+      } else {
+        setError(response.message || 'Failed to process leave request');
+      }
+    } catch (err) {
+      setError('Failed to process leave request');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   if (loading) {
@@ -210,12 +254,30 @@ const LeaveManagement: React.FC = () => {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button
-                      onClick={() => handleViewLeave(leave)}
-                      className="text-indigo-600 hover:text-indigo-900 transition-colors"
-                    >
-                      View
-                    </button>
+                    <div className="flex items-center justify-end gap-3">
+                      <button
+                        onClick={() => handleViewLeave(leave)}
+                        className="text-indigo-600 hover:text-indigo-900 transition-colors"
+                      >
+                        View
+                      </button>
+                      {isManagerOrHR && leave.status === 'PENDING' && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => openConfirmModal(leave, 'APPROVED')}
+                            className="text-green-600 hover:text-green-800 transition-colors"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => openConfirmModal(leave, 'REJECTED')}
+                            className="text-red-600 hover:text-red-800 transition-colors"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -312,6 +374,33 @@ const LeaveManagement: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      <Modal
+        isOpen={isConfirmModalOpen}
+        onClose={handleCloseConfirmModal}
+        title={confirmAction === 'APPROVED' ? 'Approve Leave Request' : 'Reject Leave Request'}
+        type="confirmation"
+        size="md"
+        description={
+          confirmTargetLeave
+            ? `Are you sure you want to ${confirmAction === 'APPROVED' ? 'approve' : 'reject'} the leave for ${confirmTargetLeave.user?.username || 'this employee'} from ${leaveService.formatDateRange(confirmTargetLeave.startDate, confirmTargetLeave.endDate)}?`
+            : undefined
+        }
+        actions={[
+          {
+            label: 'Cancel',
+            onClick: handleCloseConfirmModal,
+            variant: 'secondary',
+            disabled: isProcessing,
+          },
+          {
+            label: confirmAction === 'APPROVED' ? 'Approve' : 'Reject',
+            onClick: handleConfirmProcess,
+            variant: confirmAction === 'APPROVED' ? 'success' : 'danger',
+            loading: isProcessing,
+          },
+        ]}
+      />
     </div>
   );
 };

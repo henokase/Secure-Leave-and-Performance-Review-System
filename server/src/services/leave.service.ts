@@ -4,9 +4,14 @@ import { Leave, User } from '../generated/prisma/client';
 export class LeaveService {
   // Create a new leave request
   async createLeave(userId: string, leaveData: any): Promise<Leave> {
+    const { startDate, endDate, ...rest } = leaveData;
+
     return await prisma.leave.create({
       data: {
-        ...leaveData,
+        ...rest,
+        // Convert incoming ISO date (YYYY-MM-DD) strings to Date objects for Prisma DateTime fields
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
         userId,
       },
     });
@@ -24,6 +29,16 @@ export class LeaveService {
   async getLeaveById(leaveId: string): Promise<Leave | null> {
     return await prisma.leave.findUnique({
       where: { id: leaveId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            department: true,
+          },
+        },
+      },
     });
   }
 
@@ -45,9 +60,21 @@ export class LeaveService {
       throw new Error('Cannot update leave request that is not pending');
     }
     
+    const { startDate, endDate, ...rest } = leaveData;
+
+    const data: any = { ...rest };
+
+    if (startDate) {
+      data.startDate = new Date(startDate);
+    }
+
+    if (endDate) {
+      data.endDate = new Date(endDate);
+    }
+
     return await prisma.leave.update({
       where: { id: leaveId },
-      data: leaveData,
+      data,
     });
   }
 
@@ -105,7 +132,12 @@ export class LeaveService {
     if (leave.status !== 'PENDING') {
       throw new Error('Leave request has already been processed');
     }
-    
+
+    // Prevent users (including managers/HR/admins) from processing their own leave requests
+    if (leave.userId === approvedByUserId) {
+      throw new Error('Cannot approve or reject your own leave request');
+    }
+
     return await prisma.leave.update({
       where: { id: leaveId },
       data: {

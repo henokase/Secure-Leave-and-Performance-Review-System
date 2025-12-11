@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import dotenv from 'dotenv';
 import logger from '../services/logger.service';
 
+dotenv.config();
+
 // Context type for access control decisions
 interface AccessContext {
   user: {
@@ -19,13 +21,15 @@ interface AccessContext {
 const abacPolicy = (context: AccessContext): boolean => {
   const { user, action, resource, request } = context;
   
-  // Get working hours from environment variables
+  // Get working hours config from environment variables
+  const enforceWorkingHours = process.env.ENFORCE_APPROVAL_WORKING_HOURS === 'true';
   const workingHoursStart = parseInt(process.env.WORKING_HOURS_START || '9');
   const workingHoursEnd = parseInt(process.env.WORKING_HOURS_END || '17');
   const hour = new Date().getHours();
   
-  // RuBAC: No approvals outside working hours
-  if (action === 'approve' && (hour < workingHoursStart || hour >= workingHoursEnd)) {
+  // RuBAC: Optionally disallow approvals outside working hours
+  if (enforceWorkingHours && action === 'approve' && (hour < workingHoursStart || hour >= workingHoursEnd)) {
+    logger.warn('Approval blocked by working-hours policy', { hour, workingHoursStart, workingHoursEnd, userId: user.id, role: user.role });
     return false;
   }
   
@@ -80,7 +84,8 @@ export const checkAccess = (action: string) => {
       // Create access context
       const context: AccessContext = {
         user: {
-          id: user.id,
+          // auth.middleware attaches `userId`, so use that as our canonical id
+          id: user.userId,
           role: user.role,
           department: user.department,
           clearance: user.clearance

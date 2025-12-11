@@ -4,11 +4,34 @@ import { PerformanceReview } from '../generated/prisma/client';
 export class ReviewService {
   // Create a new performance review
   async createReview(reviewerId: string, reviewData: any): Promise<PerformanceReview> {
-    // Validate that the reviewer is not the employee
+    const [reviewer, employee] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: reviewerId },
+        select: { id: true, role: true, department: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: reviewData.employeeId },
+        select: { id: true, department: true },
+      }),
+    ]);
+
+    if (!reviewer || !employee) {
+      throw new Error('Reviewer or employee not found');
+    }
+
     if (reviewerId === reviewData.employeeId) {
       throw new Error('Cannot write a review for yourself');
     }
-    
+
+    if (
+      reviewer.role === 'MANAGER' &&
+      reviewer.department &&
+      employee.department &&
+      reviewer.department !== employee.department
+    ) {
+      throw new Error('Managers can only write reviews for employees in their own department');
+    }
+
     return await prisma.performanceReview.create({
       data: {
         ...reviewData,
