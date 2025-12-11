@@ -9,7 +9,7 @@ import {
   UsersIcon,
   DocumentTextIcon,
   ChartBarIcon,
-  CogIcon,
+  // CogIcon,
   ArrowLeftOnRectangleIcon,
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
@@ -28,9 +28,10 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const navigation = [
     { name: 'Dashboard', href: '/admin', icon: HomeIcon },
     { name: 'User Management', href: '/admin/users', icon: UsersIcon },
+    { name: 'Logs', href: '/admin/logs', icon: DocumentTextIcon },
     { name: 'Leave Management', href: '/admin/leaves', icon: DocumentTextIcon },
     { name: 'Performance Reviews', href: '/admin/reviews', icon: ChartBarIcon },
-    { name: 'System Settings', href: '/admin/settings', icon: CogIcon },
+    // { name: 'System Settings', href: '/admin/settings', icon: CogIcon },
     { name: 'Security & Audit', href: '/admin/security', icon: ShieldCheckIcon },
   ];
 

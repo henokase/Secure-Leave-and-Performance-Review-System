@@ -16,8 +16,9 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import UserManagement from './pages/admin/UserManagement';
 import LeaveManagement from './pages/admin/LeaveManagement';
 import ReviewManagement from './pages/admin/ReviewManagement';
-import SystemSettings from './pages/admin/SystemSettings';
+// import SystemSettings from './pages/admin/SystemSettings';
 import SecurityAudit from './pages/admin/SecurityAudit';
+import AdminLogsPage from './components/admin/logs/AdminLogsPage';
 
 function App() {
   return (
@@ -31,9 +32,11 @@ function App() {
               <Routes>
                 <Route index element={<AdminDashboard />} />
                 <Route path="users" element={<UserManagement />} />
+                <Route path="logs" element={<AdminLogsPage />} />
+
                 <Route path="leaves" element={<LeaveManagement />} />
                 <Route path="reviews" element={<ReviewManagement />} />
-                <Route path="settings" element={<SystemSettings />} />
+                {/* <Route path="settings" element={<SystemSettings />} /> */}
                 <Route path="security" element={<SecurityAudit />} />
               </Routes>
             </AdminLayout>
