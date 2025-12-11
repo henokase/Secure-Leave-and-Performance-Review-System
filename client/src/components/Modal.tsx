@@ -145,7 +145,7 @@ const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div 
-        className={`bg-white rounded-xl shadow-2xl ${sizeClasses[size]} w-full transform transition-all duration-200 scale-100 opacity-100 relative`}
+        className={`bg-white rounded-xl shadow-2xl ${sizeClasses[size]} w-full transform transition-all duration-200 scale-100 opacity-100 relative max-h-[90vh] flex flex-col`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
@@ -174,7 +174,7 @@ const Modal: React.FC<ModalProps> = ({
         )}
 
         {/* Content */}
-        <div className="px-6 pb-6">
+        <div className="px-6 pb-6 overflow-y-auto">
           {/* Type icon or custom icon */}
           {icon || typeIcons[type]}
           
