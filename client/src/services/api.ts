@@ -113,6 +113,14 @@ class ApiService {
     });
   }
 
+  // PATCH request
+  async patch<T>(endpoint: string, body: any): Promise<ApiResponse<T>> {
+    return this.fetch<T>(endpoint, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
   // DELETE request
   async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
     return this.fetch<T>(endpoint, { method: 'DELETE' });
