@@ -3,15 +3,21 @@ import { ClipboardDocumentListIcon, ChartBarIcon, UserGroupIcon } from '@heroico
 import Modal from '../../components/Modal';
 import { reviewService, type Review } from '../../services/review.service';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { useAuthContext } from '../../contexts/AuthContext';
+import WriteReviewModal from '../../components/WriteReviewModal';
 
 const ReviewManagement: React.FC = () => {
+  const { user } = useAuthContext();
+  const isManagerOrHR = user?.role === 'MANAGER' || user?.role === 'HR';
+
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string>('');
 
-  // Load reviews when component mounts
+  const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
+
   useEffect(() => {
     loadReviews();
   }, []);
@@ -21,7 +27,7 @@ const ReviewManagement: React.FC = () => {
       setLoading(true);
       setError('');
       const response = await reviewService.getAllReviews();
-      
+
       if (response.status === 'success') {
         setReviews(response.data.reviews);
       } else {
@@ -44,11 +50,19 @@ const ReviewManagement: React.FC = () => {
     setSelectedReview(null);
   };
 
+  const openWriteModal = () => {
+    setIsWriteModalOpen(true);
+  };
+
+  const closeWriteModal = () => {
+    setIsWriteModalOpen(false);
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
-      day: 'numeric'
+      day: 'numeric',
     });
   };
 
@@ -67,9 +81,20 @@ const ReviewManagement: React.FC = () => {
   return (
     <div className="p-6 space-y-6">
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Performance Review Management</h1>
-        <p className="text-gray-600">Manage performance reviews and evaluation cycles</p>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Performance Review Management</h1>
+          <p className="text-gray-600">Manage performance reviews and evaluation cycles</p>
+        </div>
+        {isManagerOrHR && (
+          <button
+            type="button"
+            onClick={openWriteModal}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          >
+            Write Review
+          </button>
+        )}
       </div>
 
       {/* Review Stats */}
@@ -99,10 +124,9 @@ const ReviewManagement: React.FC = () => {
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 truncate">Average Rating</dt>
                   <dd className="text-2xl font-semibold text-gray-900">
-                    {reviews.length > 0 
+                    {reviews.length > 0
                       ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
-                      : '0.0'
-                    }
+                      : '0.0'}
                   </dd>
                 </dl>
               </div>
@@ -119,7 +143,7 @@ const ReviewManagement: React.FC = () => {
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 truncate">Unique Reviewers</dt>
                   <dd className="text-2xl font-semibold text-gray-900">
-                    {new Set(reviews.map(review => review.reviewerId)).size}
+                    {new Set(reviews.map((review) => review.reviewerId)).size}
                   </dd>
                 </dl>
               </div>
@@ -127,42 +151,6 @@ const ReviewManagement: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Review Cycles */}
-      {/* <div className="bg-white shadow rounded-lg">
-        <div className="px-6 py-4 border-b border-gray-200">
-          <h3 className="text-lg font-medium text-gray-900">Review Cycles</h3>
-        </div>
-        <div className="p-6">
-          <div className="space-y-4">
-            <div className="border rounded-lg p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-lg font-medium text-gray-900">Q4 2024 Performance Review</h4>
-                  <p className="text-sm text-gray-500">Annual performance evaluation cycle</p>
-                </div>
-                <span className="inline-flex px-3 py-1 text-sm font-semibold rounded-full bg-green-100 text-green-800">
-                  Active
-                </span>
-              </div>
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Start Date</p>
-                  <p className="text-sm text-gray-900">December 1, 2024</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">End Date</p>
-                  <p className="text-sm text-gray-900">December 31, 2024</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Participants</p>
-                  <p className="text-sm text-gray-900">127 employees</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div> */}
 
       {/* Recent Reviews */}
       <div className="bg-white shadow rounded-lg overflow-hidden">
@@ -242,7 +230,7 @@ const ReviewManagement: React.FC = () => {
                     {formatRating(review.rating)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button 
+                    <button
                       onClick={() => handleViewReview(review)}
                       className="text-indigo-600 hover:text-indigo-900 transition-colors"
                     >
@@ -357,6 +345,12 @@ const ReviewManagement: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      <WriteReviewModal
+        isOpen={isWriteModalOpen}
+        onClose={closeWriteModal}
+        onSubmitted={loadReviews}
+      />
     </div>
   );
 };

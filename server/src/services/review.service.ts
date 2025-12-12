@@ -2,6 +2,42 @@ import prisma from './database.service';
 import { PerformanceReview } from '../generated/prisma/client';
 
 export class ReviewService {
+  // Get all reviews (admin/manager/hr only)
+  async getAllReviews(userRole: string, userDepartment?: string | null): Promise<PerformanceReview[]> {
+    const where: any = {};
+    
+    // Managers can only see reviews for employees in their own department
+    if (userRole === 'MANAGER' && userDepartment) {
+      where.employee = {
+        department: userDepartment,
+      };
+    }
+    // HR and ADMIN can see all reviews (no filter)
+
+    return await prisma.performanceReview.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            department: true,
+          },
+        },
+        reviewer: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            department: true,
+          },
+        },
+      },
+    });
+  }
+
   // Create a new performance review
   async createReview(reviewerId: string, reviewData: any): Promise<PerformanceReview> {
     const [reviewer, employee] = await Promise.all([
@@ -97,6 +133,47 @@ export class ReviewService {
             department: true,
           },
         },
+      },
+    });
+  }
+
+  // Get candidate users that the given reviewer is allowed to review
+  async getReviewCandidates(options: {
+    reviewerId: string;
+    role: string;
+    department?: string | null;
+    search?: string;
+  }): Promise<any[]> {
+    const { reviewerId, role, department, search } = options;
+
+    const where: any = {
+      // Cannot review yourself
+      id: { not: reviewerId },
+      // Never review ADMIN users
+      role: { not: 'ADMIN' },
+    };
+
+    // Managers can only review users in their own department
+    if (role === 'MANAGER' && department) {
+      where.department = department;
+    }
+
+    if (search && search.trim()) {
+      where.OR = [
+        { username: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    return prisma.user.findMany({
+      where,
+      orderBy: { username: 'asc' },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        department: true,
+        role: true,
       },
     });
   }

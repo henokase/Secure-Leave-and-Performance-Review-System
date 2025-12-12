@@ -78,6 +78,43 @@ export class ReviewController {
     }
   }
 
+  // Get candidate users that the authenticated reviewer can write reviews for
+  async getReviewCandidates(req: Request, res: Response): Promise<void> {
+    try {
+      const authUser = (req as any).user;
+      const reviewerId = authUser.userId as string;
+      const role = authUser.role as string;
+      const department = (authUser.department as string | null) ?? null;
+      const search = (req.query.search as string | undefined) ?? undefined;
+
+      const candidates = await reviewService.getReviewCandidates({
+        reviewerId,
+        role,
+        department,
+        search,
+      });
+
+      logger.info('Review candidates retrieved', {
+        reviewerId,
+        role,
+        department,
+        count: candidates.length,
+      });
+
+      res.status(200).json({
+        status: 'success',
+        message: 'Review candidates retrieved successfully',
+        data: { users: candidates },
+      });
+    } catch (error: any) {
+      logger.error('Get review candidates error', { error: error.message, stack: error.stack });
+      res.status(500).json({
+        status: 'error',
+        message: 'Internal server error',
+      });
+    }
+  }
+
   // Get all reviews for the authenticated user (as employee)
   async getMyEmployeeReviews(req: Request, res: Response): Promise<void> {
     try {
@@ -191,6 +228,30 @@ export class ReviewController {
         return;
       }
       
+      res.status(500).json({ 
+        status: 'error', 
+        message: 'Internal server error' 
+      });
+    }
+  }
+
+  // Get all reviews (admin/manager/hr only)
+  async getAllReviews(req: Request, res: Response): Promise<void> {
+    try {
+      const authUser = (req as any).user;
+      const role = authUser.role as string;
+      const department = (authUser.department as string | null) ?? null;
+
+      const reviews = await reviewService.getAllReviews(role, department);
+      
+      logger.info('All reviews retrieved', { role, department, count: reviews.length });
+      res.status(200).json({
+        status: 'success',
+        message: 'All reviews retrieved successfully',
+        data: { reviews },
+      });
+    } catch (error: any) {
+      logger.error('Get all reviews error', { error: error.message, stack: error.stack });
       res.status(500).json({ 
         status: 'error', 
         message: 'Internal server error' 

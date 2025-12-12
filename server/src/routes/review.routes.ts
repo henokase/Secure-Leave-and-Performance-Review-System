@@ -15,6 +15,12 @@ router.use(authenticate);
 // Only Managers and HR can create reviews (INTERNAL clearance)
 router.post('/', requireRole('MANAGER', 'HR'), requireClearance('INTERNAL'), (req, res) => reviewController.createReview(req, res));
 
+// Managers and HR can fetch all reviews (INTERNAL clearance)
+router.get('/all', requireRole('MANAGER', 'HR'), requireClearance('INTERNAL'), (req, res) => reviewController.getAllReviews(req, res));
+
+// Managers and HR can fetch candidate users to review (INTERNAL clearance)
+router.get('/candidates', requireRole('MANAGER', 'HR'), requireClearance('INTERNAL'), (req, res) => reviewController.getReviewCandidates(req, res));
+
 // All users can view their own reviews (PUBLIC clearance)
 router.get('/my', requireClearance('PUBLIC'), (req, res) => reviewController.getMyReviews(req, res));
 
