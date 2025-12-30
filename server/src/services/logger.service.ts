@@ -1,8 +1,14 @@
 import winston from 'winston';
 import path from 'path';
+import fs from 'fs';
+import dotenv from 'dotenv';
 
 // Create logs directory if it doesn't exist
 const logsDir = path.join(__dirname, '..', '..', 'logs');
+
+dotenv.config();
+
+fs.mkdirSync(logsDir, { recursive: true });
 
 // Create the logger
 const logger = winston.createLogger({
